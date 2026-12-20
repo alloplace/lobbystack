@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
+import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, entryLinks, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { entryLinkCode } from "@lobbystack/shared";
@@ -8,7 +9,7 @@ import { entryLinkCode } from "@lobbystack/shared";
 import { appendMessage } from "../conversations";
 import { recordAiGenerationEvent } from "../productEvents";
 import { markSmsFailed, receiveInboundSms, recordSmsProviderPricing, updateSmsDeliveryStatus } from "../sms";
-import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply } from "./job";
+import { describeTextReplyActions, loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting } from "./job";
 import { saveTextReplyModeInTransaction, textReplyNumberInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
 import { refreshUnitEconomicsMonth } from "../unitEconomics";
 import { holdTextReplyUsage, textReplyUsageKey } from "./usage";
@@ -47,10 +48,18 @@ async function asWorker(tx: DatabaseTransaction) { await tx.execute(sql`reset ro
 async function asApp(tx: DatabaseTransaction) { await tx.execute(sql`reset session authorization`); await tx.execute(sql`set local role lobbystack_app`); }
 async function asOwner(tx: DatabaseTransaction) { await tx.execute(sql`reset role`); await tx.execute(sql`reset session authorization`); }
 
+/** The work the job reads for a text, in tests where no try of the job was writing its reply: never the interrupted shape. */
+async function loadWork(context: { db: Database }, input: Parameters<typeof loadTextReplyWork>[1]) {
+  const loaded = await loadTextReplyWork(context, input);
+  if (loaded && "interrupted" in loaded) throw new Error("The text's reply was interrupted.");
+  return loaded;
+}
+
 /** A Canadian local number in Toronto's 437 area code. */
 const torontoNumber = () => `+1437${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today in the seeded business's time zone, which the once-a-day alerts key on. */
+const today = () => DateTime.now().setZone("America/Toronto").toISODate()!;
 
 /**
  * A business that answers texts, with an owner who gets alerts by email, a
@@ -90,6 +99,10 @@ async function seed(tx: DatabaseTransaction, options: { number?: string; mode?: 
     async outbox(topic: string) {
       await asOwner(tx);
       return await tx.select({ payload: outboxMessages.payload, availableAt: outboxMessages.availableAt, dedupeKey: outboxMessages.dedupeKey }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, topic)));
+    },
+    async marks() {
+      await asOwner(tx);
+      return await tx.select({ inboundMessageId: textReplyRuns.inboundMessageId, outcome: textReplyRuns.outcome, modelUsed: textReplyRuns.modelUsed }).from(textReplyRuns).where(eq(textReplyRuns.businessId, businessId)).orderBy(asc(textReplyRuns.createdAt));
     },
     async runs() {
       await asOwner(tx);
@@ -254,7 +267,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
         await workerTx.insert(textReplyRuns).values({ businessId: shop.businessId, conversationId: shop.conversationId, inboundMessageId: earlier, outcome: "answered", segments: 1 });
       });
 
-      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
+      const work = await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
       expect(work).toMatchObject({ conversationId: shop.conversationId, texterPhone: shop.texter, firstReply: true });
       expect(work?.history).toEqual([
         { role: "user", content: "Do you do cleanings?" },
@@ -267,7 +280,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
       // A newer text that isn't a keyword: its own job answers both.
       await shop.insert({ body: "Or Sunday?", direction: "inbound", at: minutesAgo(1) });
       await asWorker(tx);
-      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.newerText).toBe(true);
+      expect((await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.newerText).toBe(true);
     });
   });
 
@@ -276,7 +289,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
       const shop = await seed(tx);
       const read = async () => {
         await asWorker(tx);
-        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.textConsent;
+        return (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.textConsent;
       };
       expect(await read()).toBe("not_asked");
       for (const status of ["subscribed", "declined", "opted_out"] as const) {
@@ -300,7 +313,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await tx.insert(entryLinks).values({ businessId: shop.businessId, receptionistId: desk!.id, code, label: "Front door" });
       const read = async (messageId: string) => {
         await asWorker(tx);
-        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false }))?.textCode;
+        return (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false }))?.textCode;
       };
       // A code the receptionist already answered is no longer the reply's to read.
       await shop.insert({ body: code, direction: "inbound", at: minutesAgo(20) });
@@ -318,7 +331,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
     await rollbackTest(async (tx) => {
       const shop = await seed(tx);
       await asWorker(tx);
-      const before = (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))!.decision.answered.deploymentDay;
+      const before = (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))!.decision.answered.deploymentDay;
 
       // Another business's answer counts; its answer from two days ago and its quiet run don't.
       const other = await seed(tx);
@@ -332,7 +345,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
           { businessId: other.businessId, conversationId: other.conversationId, inboundMessageId: quiet, outcome: "quiet", reason: "cap_business_day" },
         ]);
       });
-      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
+      const work = await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false });
       expect(work?.decision.answered).toMatchObject({ conversationHour: 0, conversationDay: 0, businessDay: 0, deploymentDay: before + 1 });
       // The business's own reads never see the other business's runs.
       await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (workerTx) => {
@@ -350,7 +363,7 @@ describe.skipIf(!client)("what the reply job reads", () => {
       const shop = await seed(tx);
       const reachable = async () => {
         await asWorker(tx);
-        return (await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.reachable;
+        return (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.reachable;
       };
       expect(await reachable()).toBe(true);
       await asOwner(tx);
@@ -367,8 +380,8 @@ describe.skipIf(!client)("what the reply job reads", () => {
       const neighbour = await seed(tx);
       const shop = await seed(tx, { texter: neighbour.number });
       await asWorker(tx);
-      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.texterIsOwnNumber).toBe(true);
-      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: neighbour.textId, hasMedia: false })).toBeNull();
+      expect((await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.decision.texterIsOwnNumber).toBe(true);
+      expect(await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: neighbour.textId, hasMedia: false })).toBeNull();
     });
   });
 });
@@ -387,7 +400,7 @@ describe.skipIf(!client)("a reply to an older text still being written", () => {
       const newer = await shop.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(1) });
       const read = async (messageId: string = newer) => {
         await asWorker(tx);
-        return await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false });
+        return await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false });
       };
       expect((await read())?.inFlight).toBe(false);
       await asWorker(tx);
@@ -409,7 +422,7 @@ describe.skipIf(!client)("a reply to an older text still being written", () => {
       await asWorker(tx);
       await holdTextReplyUsage({ db: stale.db }, { businessId: stale.businessId, messageId: stale.textId, recordedAt: minutesAgo(3) });
       await asWorker(tx);
-      expect((await loadTextReplyWork({ db: stale.db }, { businessId: stale.businessId, messageId: later, hasMedia: false }))?.inFlight).toBe(false);
+      expect((await loadWork({ db: stale.db }, { businessId: stale.businessId, messageId: later, hasMedia: false }))?.inFlight).toBe(false);
     });
   });
 
@@ -425,7 +438,7 @@ describe.skipIf(!client)("a reply to an older text still being written", () => {
       expect((await shop.outbox("sms.send")).map((job) => job.payload.messageId)).toEqual([replyId]);
 
       await asWorker(tx);
-      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: newer, hasMedia: false });
+      const work = await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: newer, hasMedia: false });
       expect(work?.history).toEqual([
         { role: "user", content: "Are you open Saturday?" },
         { role: "assistant", content: "You're booked for Saturday at 10." },
@@ -465,14 +478,14 @@ describe.skipIf(!client)("the pictures a reply looks at", () => {
       const card = sid("ME");
       await asWorker(tx);
       const received = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: messageSid, from: shop.texter, to: shop.number, body: "", payload: { NumMedia: "3" }, media: [{ sid: photo, contentType: "image/jpeg" }, { sid: animation, contentType: "image/gif" }, { sid: card, contentType: "text/vcard" }], textReplies: true });
-      const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: received.messageId!, hasMedia: true });
+      const work = await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: received.messageId!, hasMedia: true });
       // The GIF is a picture in the conversation, but not one the receptionist looks at.
       expect(work?.decision.text).toMatchObject({ body: "", hasMedia: true, pictures: 1 });
       expect(work?.history).toEqual([{ role: "user", content: "Are you open Saturday?" }, { role: "user", content: "[picture] [picture] [file]" }]);
       expect(work?.pictures).toEqual([{ messageSid, mediaSid: photo, contentType: "image/jpeg" }]);
       expect(work?.unansweredFiles).toBe(3);
       // A text without files has none to look at.
-      expect((await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))).toMatchObject({ decision: { text: { hasMedia: false, pictures: 0 } }, pictures: [], unansweredFiles: 0 });
+      expect((await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))).toMatchObject({ decision: { text: { hasMedia: false, pictures: 0 } }, pictures: [], unansweredFiles: 0 });
     });
   });
 });
@@ -608,6 +621,244 @@ describe.skipIf(!client)("saving the reply", () => {
       expect(await silent.outbox("sms.send")).toEqual([]);
       expect(await silent.runs()).toEqual([{ inboundMessageId: silent.textId, outcome: "passed_to_team", reason: "asked_for_person", segments: null, replyMessageId: null }]);
       expect((await silent.conversation())?.state).toBe("human_handoff");
+    });
+  });
+});
+
+describe.skipIf(!client)("a reply the receptionist's model is writing", () => {
+  it("marks the run before the model runs, so a try that stopped never runs the model and its tools again", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      expect(await startTextReplyWriting({ db: shop.db }, shop.keys)).toBe(true);
+      // The same text again, as when another try of the job runs: it finds the mark and doesn't write.
+      expect(await startTextReplyWriting({ db: shop.db }, shop.keys)).toBe(false);
+      expect(await shop.marks()).toEqual([{ inboundMessageId: shop.textId, outcome: "writing", modelUsed: true }]);
+
+      // The worker restarted while the model wrote: the next try reads the text as interrupted.
+      await asWorker(tx);
+      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toEqual({ interrupted: true, messageId: shop.textId, conversationId: shop.conversationId, receptionistId: expect.any(String) });
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "interrupted" })).toBe(true);
+      expect(await shop.runs()).toEqual([{ inboundMessageId: shop.textId, outcome: "failed", reason: "interrupted", segments: null, replyMessageId: null }]);
+      expect(await shop.marks()).toEqual([{ inboundMessageId: shop.textId, outcome: "failed", modelUsed: true }]);
+      // It may have booked or taken a message, which it can't read back: the team takes over.
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedBy: null, teamRequestedAt: null });
+      expect(await shop.alerts()).toEqual(expect.arrayContaining([todaysAlert(shop.textId), { eventKey: `aiReplyFailed:${shop.textId}`, subject: "The receptionist couldn't answer a text", body: expect.stringContaining("stopped while it was writing a reply") }]));
+      expect(await shop.outbox("sms.send")).toEqual([]);
+
+      // Decided now: a later try has nothing left to do.
+      await asWorker(tx);
+      expect(await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toBeNull();
+      expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "interrupted" })).toBe(false);
+    });
+  });
+
+  it("saves the reply in place of the mark, once", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      await startTextReplyWriting({ db: shop.db }, shop.keys);
+      const saved = await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 });
+      expect(saved).toEqual({ saved: true, replyMessageId: expect.any(String) });
+      expect(await shop.runs()).toEqual([{ inboundMessageId: shop.textId, outcome: "answered", reason: null, segments: 1, replyMessageId: saved.saved ? saved.replyMessageId : null }]);
+      expect(await shop.marks()).toEqual([{ inboundMessageId: shop.textId, outcome: "answered", modelUsed: true }]);
+      await asWorker(tx);
+      expect(await startTextReplyWriting({ db: shop.db }, shop.keys)).toBe(false);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 })).toEqual({ saved: false, reason: "duplicate" });
+      expect(await shop.outbox("sms.send")).toHaveLength(1);
+    });
+  });
+
+  it("rolls the reply back when another try of the job recorded the text while it was being saved", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      await startTextReplyWriting({ db: shop.db }, shop.keys);
+      // Stands in for the other try, which records the text the moment the reply is saved.
+      await asOwner(tx);
+      await tx.execute(sql.raw(`create function public.test_decides_meanwhile() returns trigger language plpgsql as $$ begin update public.text_reply_runs set outcome = 'failed', reason = 'interrupted' where inbound_message_id = '${shop.textId}'; return new; end $$`));
+      await tx.execute(sql.raw(`create trigger test_decides_meanwhile after insert on public.messages for each row when (new.business_id = '${shop.businessId}' and new.direction = 'outbound') execute function public.test_decides_meanwhile()`));
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 })).toEqual({ saved: false, reason: "duplicate" });
+      expect((await shop.thread()).filter((row) => row.direction === "outbound")).toEqual([]);
+      expect(await shop.outbox("sms.send")).toEqual([]);
+      expect(await shop.alerts()).toEqual([]);
+    });
+  });
+
+  it("counts every reply the model wrote toward the conversation's and the business's caps, sent or not, and only those sent toward the deployment's", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const second = await shop.insert({ body: "And Sunday?", direction: "inbound", at: minutesAgo(1) });
+      const counts = async () => {
+        await asWorker(tx);
+        return (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: second, hasMedia: false }))!.decision.answered;
+      };
+      const before = await counts();
+      expect(before).toMatchObject({ conversationHour: 0, conversationDay: 0, businessDay: 0 });
+      await asWorker(tx);
+      await startTextReplyWriting({ db: shop.db }, shop.keys);
+      const writing = { conversationHour: 1, conversationDay: 1, businessDay: 1, deploymentDay: before.deploymentDay };
+      expect(await counts()).toEqual(writing);
+      // The reply stayed quiet, as the newer text came in: the model ran all the same.
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, 9 to 1.", segments: 1 })).toEqual({ saved: false, reason: "newer_text" });
+      expect(await counts()).toEqual(writing);
+      // A run where the model never ran, such as a cap's, counts for nothing.
+      const other = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: other.db }, { ...other.keys, outcome: "quiet", reason: "cap_business_day", alert: "none" });
+      expect((await loadWork({ db: other.db }, { businessId: other.businessId, messageId: other.textId, hasMedia: false }))).toBeNull();
+      await asOwner(tx);
+      const extra = await other.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect((await loadWork({ db: other.db }, { businessId: other.businessId, messageId: extra, hasMedia: false }))!.decision.answered).toMatchObject({ conversationHour: 0, conversationDay: 0, businessDay: 0 });
+    });
+  });
+});
+
+describe.skipIf(!client)("the loop guard after it stopped the replies", () => {
+  it("reads only what came after it last stopped them, so a conversation given back isn't stopped again at once", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      for (const minutes of [4, 3, 2]) await shop.insert({ body: "Your code is 123456 thanks", direction: "inbound", at: minutesAgo(minutes) });
+      const last = await shop.insert({ body: "Your code is 123456 thanks", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect((await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: last, hasMedia: false }))!.decision.loop).toEqual({ repeated: true, fast: false });
+      await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: last, outcome: "quiet", reason: "loop_repeated", alert: "loop" });
+
+      // The team gave the conversation back, and the customer texted again.
+      await asOwner(tx);
+      await tx.update(conversations).set({ automationState: "ai_active", automationPausedAt: null }).where(eq(conversations.id, shop.conversationId));
+      const after = await shop.insert({ body: "Your code is 123456 thanks", direction: "inbound", at: new Date(Date.now() + 1_000) });
+      await asWorker(tx);
+      expect((await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: after, hasMedia: false }))!.decision.loop).toEqual({ repeated: false, fast: false });
+    });
+  });
+});
+
+describe.skipIf(!client)("a text the team sent the customer from another conversation", () => {
+  const callPage = async (tx: DatabaseTransaction, shop: Awaited<ReturnType<typeof seed>>, at: Date) => {
+    await asOwner(tx);
+    // The customer's call, whose page in Messages texts them from the call's own conversation.
+    const [call] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: shop.contactId, channel: "voice" }).returning({ id: conversations.id });
+    await shop.insert({ body: "Hi, it's the front desk following up on your call.", direction: "outbound", at, sentByUserId: shop.owner, conversation: call!.id });
+  };
+
+  it("counts as someone replying since the text, unless the receptionist acted for the customer", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await callPage(tx, shop, minutesAgo(1));
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...shop.keys, body: "Yes, Saturday 9 to 1.", segments: 1 })).toEqual({ saved: false, reason: "replied_since" });
+
+      const booked = await seed(tx);
+      await callPage(tx, booked, minutesAgo(1));
+      await asWorker(tx);
+      expect((await saveTextReply({ db: booked.db }, { ...booked.keys, body: "You're booked for Saturday at 10.", segments: 1, acted: true, tools: ["bookAppointment"] })).saved).toBe(true);
+
+      // One sent before the text isn't a reply to it.
+      const earlier = await seed(tx);
+      await callPage(tx, earlier, minutesAgo(30));
+      await asWorker(tx);
+      expect((await saveTextReply({ db: earlier.db }, { ...earlier.keys, body: "Yes, Saturday 9 to 1.", segments: 1 })).saved).toBe(true);
+    });
+  });
+
+  it("keeps the customer's next texts with the team for 12 hours from it", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const shop = await seed(tx);
+      const sentAt = minutesAgo(30);
+      await callPage(tx, shop, sentAt);
+      await asWorker(tx);
+      const received = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: `SM${randomUUID().replace(/-/g, "")}`, from: shop.texter, to: shop.number, body: "Thanks, can I come Saturday?", payload: { NumMedia: 0 }, textReplies: true });
+      expect(await shop.outbox("sms.answer")).toEqual([]);
+      expect(await shop.alerts()).toEqual([todaysAlert(received.messageId!)]);
+      expect(await shop.conversation()).toMatchObject({ state: "human_handoff", pausedAt: sentAt, pausedBy: shop.owner, teamRequestedAt: null });
+
+      // Older than 12 hours, it changes nothing.
+      const quiet = await seed(tx);
+      await callPage(tx, quiet, minutesAgo(13 * 60));
+      await asWorker(tx);
+      await receiveInboundSms({ db: quiet.db }, { businessId: quiet.businessId, providerMessageId: `SM${randomUUID().replace(/-/g, "")}`, from: quiet.texter, to: quiet.number, body: "Can I come Saturday?", payload: { NumMedia: 0 }, textReplies: true });
+      expect(await quiet.outbox("sms.answer")).toHaveLength(1);
+      expect((await quiet.conversation())?.state).toBe("ai_active");
+    });
+  });
+
+  it("leaves the team's texts in the text conversation itself to Take over and Resume AI, so Resume AI gives it back at once", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const shop = await seed(tx);
+      // The team replied in the text conversation five minutes ago, which took it over, then gave it back with Resume AI.
+      await shop.insert({ body: "Hi, it's the front desk. Saturday works.", direction: "outbound", at: minutesAgo(5), sentByUserId: shop.owner });
+      await tx.update(conversations).set({ automationState: "ai_active", automationPausedAt: null, automationPausedByUserId: null }).where(eq(conversations.id, shop.conversationId));
+      await asWorker(tx);
+      const received = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: `SM${randomUUID().replace(/-/g, "")}`, from: shop.texter, to: shop.number, body: "Also, do you take new patients?", payload: { NumMedia: 0 }, textReplies: true });
+      expect(await shop.outbox("sms.answer")).toEqual([expect.objectContaining({ dedupeKey: `message:${received.messageId}:answer` })]);
+      expect(await shop.alerts()).toEqual([]);
+      expect((await shop.conversation())?.state).toBe("ai_active");
+    });
+  });
+});
+
+describe.skipIf(!client)("what the team reads when a reply goes wrong", () => {
+  it("names what the receptionist did in the team's words", () => {
+    expect(describeTextReplyActions(["bookAppointment"])).toBe("booked an appointment");
+    expect(describeTextReplyActions(["bookAppointment", "takeMessage", "bookAppointment", "lookUpHours"])).toBe("booked an appointment and took a message");
+    expect(describeTextReplyActions(["cancelAppointment", "takeMessage", "sendInfoPackage"])).toBe("cancelled an appointment, took a message and emailed an info package");
+    expect(describeTextReplyActions(undefined)).toBe("");
+  });
+
+  it("tells the team what the receptionist did when the reply failed after acting, or couldn't go", async () => {
+    await rollbackTest(async (tx) => {
+      const failed = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: failed.db }, { ...failed.keys, outcome: "failed", reason: "save_failed", acted: true, tools: ["bookAppointment", "takeMessage"] });
+      expect((await failed.alerts()).find((alert) => alert.eventKey === `aiReplyFailed:${failed.textId}`)?.body).toContain("after it had already booked an appointment and took a message");
+
+      const tookOver = await seed(tx);
+      await tookOver.handOver(minutesAgo(1), { by: tookOver.owner });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: tookOver.db }, { ...tookOver.keys, body: "You're booked for Saturday at 10.", segments: 1, acted: true, tools: ["bookAppointment"] })).toEqual({ saved: false, reason: "team_has_it" });
+      expect(await tookOver.alerts()).toEqual(expect.arrayContaining([todaysAlert(tookOver.textId), { eventKey: `aiReplyFailed:${tookOver.textId}`, subject: "The receptionist acted, but its reply wasn't sent", body: expect.stringContaining("The receptionist booked an appointment for a customer who texted, just as your team took the conversation over") }]));
+    });
+  });
+
+  it("says whether the customer was told someone will text them back", async () => {
+    await rollbackTest(async (tx) => {
+      const told = await seed(tx);
+      await asWorker(tx);
+      await saveTextReply({ db: told.db }, { ...told.keys, body: "Someone from the team will text you back here soon.", segments: 1, passToTeam: {} });
+      expect((await told.alerts())[0]?.body).toContain("The receptionist told them someone from the team will text them back.");
+      const silent = await seed(tx);
+      await asWorker(tx);
+      await saveTextReply({ db: silent.db }, { ...silent.keys, body: "", segments: 0, passToTeam: {} });
+      expect((await silent.alerts())[0]?.body).toContain("they haven't heard yet that someone will text them back");
+    });
+  });
+
+  it("keys the once-a-day alerts on the business's own date, not UTC's", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      await asWorker(tx);
+      // 03:00 UTC on December 20 is still the evening of December 19 in Toronto.
+      await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_conversation_day", alert: "cap", now: new Date("2026-12-20T03:00:00Z") });
+      expect((await shop.alerts()).map((alert) => alert.eventKey)).toEqual([`pausedSms:cap:${shop.conversationId}:2026-12-19`]);
+    });
+  });
+
+  it("says when more replies come: a pack's run out until another pack, a plan's until next month", async () => {
+    await rollbackTest(async (tx) => {
+      const prepaid = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: prepaid.db }, { ...prepaid.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "prepaid" });
+      expect((await prepaid.alerts()).find((alert) => alert.subject === "Text replies paused for the business")?.body).toContain("with another pack, or on a monthly plan");
+      const monthly = await seed(tx);
+      await asWorker(tx);
+      await recordQuietTextReply({ db: monthly.db }, { ...monthly.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "starter" });
+      expect((await monthly.alerts()).find((alert) => alert.subject === "Text replies paused for the business")?.body).toContain("next month, or on another plan or a pack");
     });
   });
 });
@@ -753,7 +1004,7 @@ describe.skipIf(!client)("the reply's share of the allowance", () => {
       expect(await usageOf(tx, shop)).toEqual({ usageKind: "ai_sms_segments", quantity: 2, isFinal: true, syncStatus: "skipped" });
       // The text is decided: a job run again reads nothing, so it neither holds nor answers.
       await asWorker(tx);
-      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toBeNull();
+      expect(await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toBeNull();
 
       const sid = await sendAs(tx, saved.replyMessageId, "sent");
       await asWorker(tx);

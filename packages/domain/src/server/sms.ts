@@ -82,9 +82,24 @@ export function smsStopReplyFrench(appName: string): string {
   return `${appName} : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau.`;
 }
 
+/** The one confirmation of OPT OUT in two words, which Twilio doesn't take as its OPTOUT and so doesn't send. */
+export function smsStopReply(appName: string): string {
+  return `${appName}: You won't get any more texts from this number. Reply START to get them again.`;
+}
+
 /** Whether a text is a French keyword, so its reply goes out in French. */
 function isFrenchKeyword(keyword: string): boolean {
   return SMS_FRENCH_KEYWORDS.has(keyword);
+}
+
+/**
+ * OPT OUT written as two words ("opt out", "Opt-Out"): an opt-out the FCC
+ * names, but Twilio's keywords can't hold a space, so Twilio takes only
+ * OPTOUT, which it confirms itself. The words around it may only be
+ * punctuation.
+ */
+function isOptOutInTwoWords(body: string): boolean {
+  return /^\s*opt[\s_.\-]+out[\s.!]*$/i.test(body);
 }
 
 export function classifySmsKeywordReply(input: { body: string; optOutType?: string }, appName: string): SmsKeywordReply | null {
@@ -94,7 +109,22 @@ export function classifySmsKeywordReply(input: { body: string; optOutType?: stri
   if (SMS_HELP_KEYWORDS.has(keyword)) return { body: isFrenchKeyword(keyword) ? smsHelpReplyFrench(appName) : smsHelpReply(appName), kind: "help" };
   if (SMS_START_KEYWORDS.has(keyword)) return { body: smsStartReply(appName), kind: "start" };
   if (isFrenchKeyword(keyword) && SMS_STOP_KEYWORDS.has(keyword)) return { body: smsStopReplyFrench(appName), kind: "stop" };
+  if (!normalizedOptOutType && isOptOutInTwoWords(input.body ?? "")) return { body: smsStopReply(appName), kind: "stop" };
   return null;
+}
+
+/**
+ * Stops the alerts by text a team member agreed to, when their phone texts
+ * an opt-out word (STOP, ARRÊT, OPT OUT and the rest) to a number the alerts
+ * come from: the business's own number (`businessId`), or the shared sender
+ * (no business), which texts the alerts of every business without a number
+ * of its own (migration 0193). Records a consent event for each; they turn
+ * alerts by text back on, agreeing again, on the Notifications screen.
+ * Returns how many businesses' alerts it stopped.
+ */
+async function stopOperatorAlertTextsInTransaction(tx: DatabaseTransaction, input: { phone: string; source: string; businessId: string | null }): Promise<number> {
+  const result = await tx.execute<{ stopped: number }>(sql`select app.revoke_operator_alert_texts(${input.phone}, ${input.source}, ${input.businessId}::uuid) as stopped`);
+  return Number(result.rows[0]?.stopped ?? 0);
 }
 
 /** Whether a text is only a keyword (STOP, HELP, START, ARRÊT and the rest), which nothing but the fixed replies answers. */
@@ -153,9 +183,14 @@ export async function receiveSharedSenderSms(
       ? await optOutForSharedSender(tx, { businessId, phone: input.from, source })
       : await restoreAfterSharedSenderOptOut(tx, { businessId, phone: input.from, source }));
   }
-  // ARRÊT gets one confirmation: when it opted out a contact, or when no
-  // business has the phone at all. A repeated ARRÊT changes nothing and gets none.
-  if (keywordReply?.kind === "stop") return { reply: contactsChanged > 0 || listed.rows.length === 0 ? keywordReply.body : null, contactsChanged };
+  // A team member's phone gets alerts from this number too: an opt-out stops them, START doesn't bring them back.
+  const alertsStopped = consentUpdate.status === "opted_out"
+    ? await withBusinessTransaction(context.db, { actorType: "worker" }, async (tx) => await stopOperatorAlertTextsInTransaction(tx, { phone: input.from, source, businessId: null }))
+    : 0;
+  // ARRÊT and OPT OUT get one confirmation: when they opted out a contact or
+  // stopped alerts, or when no business has the phone as a contact. A
+  // repeated one changes nothing and gets none.
+  if (keywordReply?.kind === "stop") return { reply: contactsChanged > 0 || alertsStopped > 0 || listed.rows.length === 0 ? keywordReply.body : null, contactsChanged };
   return { reply, contactsChanged };
 }
 
@@ -245,6 +280,8 @@ export async function receiveInboundSms(
       const now = new Date();
       await tx.update(contacts).set({ smsConsentStatus: consentUpdate.status, smsConsentSource: consentUpdate.source, smsConsentUpdatedAt: now, updatedAt: now }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId)));
       await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: input.from, recipientType: "contact", action: consentUpdate.status === "opted_out" ? "opted_out" : "resubscribed", source: consentUpdate.source });
+      // A team member who texts an opt-out word to their business's number stops its alerts by text too.
+      if (consentUpdate.status === "opted_out") await stopOperatorAlertTextsInTransaction(tx, { phone: input.from, source: consentUpdate.source, businessId: input.businessId });
     }
     const optedOut = Boolean(contact.operatorBlockedAt) || consentUpdate?.status === "opted_out" || (contact.smsConsentStatus === "opted_out" && !consentUpdate);
     // ARRÊT gets one confirmation, when it opts the texter out; a repeated

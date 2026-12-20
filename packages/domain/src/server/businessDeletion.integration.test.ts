@@ -350,6 +350,12 @@ describe.skipIf(!client)("deleting a business", () => {
       await tx.insert(textReplySettings).values({ businessId: studioId, mode: "always", updatedByUserId: ownerId });
       await tx.insert(textReplyReceptionists).values({ businessId: studioId, receptionistId: frontDesk!.id, answers: false, updatedByUserId: ownerId });
       const [text] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "Open Saturday?", status: "received" }).returning({ id: messages.id });
+      // A customer's picture, which Twilio keeps until asked to delete it, and one whose deletion the retention sweep had already queued.
+      const photoSid = `SM${randomUUID().replaceAll("-", "")}`;
+      const mediaSid = () => `ME${randomUUID().replaceAll("-", "")}`;
+      const [first, second] = [mediaSid(), mediaSid()];
+      const [photo] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "", media: [{ sid: first, contentType: "image/jpeg" }, { sid: second, contentType: "image/png" }], providerMessageId: photoSid, status: "received" }).returning({ id: messages.id });
+      await tx.insert(outboxMessages).values({ topic: "sms.deleteMedia", businessId: studioId, aggregateType: "message", aggregateId: randomUUID(), dedupeKey: `test:${randomUUID()}`, payload: { messageSid: "SMswept", mediaSids: ["ME9"] } });
       await tx.insert(textReplyRuns).values({ businessId: studioId, conversationId, inboundMessageId: text!.id, receptionistId: store!.id, outcome: "answered", segments: 1 });
 
       expect(await remove(ownerId, studioId, "Studio")).toEqual({ releasedNumbers: 2, storedFiles: 2 });
@@ -380,6 +386,13 @@ describe.skipIf(!client)("deleting a business", () => {
         { topic: "privacy.deleteStoredObjects", businessId: null, payload: { businessId: studioId, objectKeys: expect.arrayContaining([recording, document]) } },
       ]));
       expect(jobs).toHaveLength(3);
+      // Twilio deletes its copy of what customers texted, though the texts are gone: the jobs hold the SIDs.
+      const media = await tx.select({ businessId: outboxMessages.businessId, aggregateId: outboxMessages.aggregateId, payload: outboxMessages.payload }).from(outboxMessages).where(and(eq(outboxMessages.topic, "sms.deleteMedia"), sql`${outboxMessages.payload}->>'messageSid' in (${photoSid}, 'SMswept')`));
+      expect(media).toEqual(expect.arrayContaining([
+        { businessId: null, aggregateId: photo!.id, payload: { messageSid: photoSid, mediaSids: [first, second] } },
+        { businessId: null, aggregateId: expect.any(String), payload: { messageSid: "SMswept", mediaSids: ["ME9"] } },
+      ]));
+      expect(media).toHaveLength(2);
 
       // People keep their accounts; whoever had Studio open moves to another business of theirs, or to none.
       const people = await tx.select({ id: users.id, activeBusinessId: users.activeBusinessId }).from(users).where(sql`${users.id} in (${ownerId}, ${adminId})`);

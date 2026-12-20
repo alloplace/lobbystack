@@ -12287,7 +12287,7 @@
       "get": {
         "operationId": "listAiTraces",
         "summary": "List AI debug traces",
-        "description": "What the receptionist's models were given and did on each turn of a call or website chat, newest first, to find out why it said something. Traces are kept only while the business's ai_traces_enabled setting is on, and expire after the ai_traces retention period. Each trace leaves out its input, steps, instructions and snapshot: GET /ai-traces/{trace_id} has them.",
+        "description": "What the receptionist's models were given and did on each turn of a call, a website chat or a reply to a text, newest first, to find out why it said something. Traces are kept only while the business's ai_traces_enabled setting is on, and expire after the ai_traces retention period. Each trace leaves out its input, steps, instructions and snapshot: GET /ai-traces/{trace_id} has them. A reply to a text (channel sms) carries the customer's texts, so its trace is listed only when the key also has texts:read.",
         "tags": [
           "Calls"
         ],
@@ -12443,7 +12443,7 @@
       "get": {
         "operationId": "getAiTrace",
         "summary": "Get an AI debug trace",
-        "description": "One turn with everything it was built from: the input, each model step with its tool calls and results, the instructions and the business snapshot.",
+        "description": "One turn with everything it was built from: the input, each model step with its tool calls and results, the instructions and the business snapshot. A reply to a text's trace (channel sms) needs texts:read as well; without it, asking for one is a 404.",
         "tags": [
           "Calls"
         ],

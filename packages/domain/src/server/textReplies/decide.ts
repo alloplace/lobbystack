@@ -30,8 +30,13 @@ export type TextReplyDecisionInput = {
   mode: TextReplyMode;
   /** Whether the receptionist that answers the conversation answers its texts now: someone can switch each one off (receptionists.ts). */
   receptionistAnswers: boolean;
-  /** pictures: how many of the text's files are pictures of the kinds the receptionist looks at (isReadableTextPicture). */
-  text: { body: string; createdAt: Date; hasMedia: boolean; pictures: number };
+  /**
+   * pictures: how many of the text's files are pictures of the kinds the
+   * receptionist looks at (isReadableTextPicture). wordsSinceReply: whether a
+   * text the customer sent since the last reply, this one included, has
+   * words, as when they texted a question and then a picture of it.
+   */
+  text: { body: string; createdAt: Date; hasMedia: boolean; pictures: number; wordsSinceReply: boolean };
   /** Whether the texter sent another text since, other than a keyword. */
   newerText: boolean;
   /** The conversation's automation state: ai_active while the receptionist has it. */
@@ -44,11 +49,16 @@ export type TextReplyDecisionInput = {
   businessNumber: string | null;
   /** Whether the customer can still be texted: not opted out or blocked since the text (loadSmsReachInTransaction). */
   reachable: boolean;
-  /** The receptionist's answers in the last hour and day in this conversation, in the last day across the business, and in the last day across the deployment, every business together. */
+  /**
+   * The replies the receptionist's model wrote, sent or not, in the last hour
+   * and day in this conversation and in the last day across the business;
+   * and the replies sent in the last day across the deployment, every
+   * business together (migration 0192).
+   */
   answered: { conversationHour: number; conversationDay: number; businessDay: number; deploymentDay: number };
   /** The most replies the deployment sends in a day: AI_TEXT_REPLIES_PER_DAY, as the job reads it now (textRepliesPerDay). */
   deploymentDayCap: number;
-  /** Signs another bot is answering: the same words three times running, or each of the last five replies answered within seconds. */
+  /** Signs another bot is answering, since the loop guard last stopped the replies: the same words three times running, or each of the last five replies answered within seconds. */
   loop: { repeated: boolean; fast: boolean };
   /** Whether the deployment has a text model: AI_CHAT_API_KEY or OPENAI_API_KEY, or another endpoint. */
   modelConfigured: boolean;
@@ -74,8 +84,11 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (input.texterIsOwnNumber || !isCanadianLocalNumber(input.texterPhone)) return quiet("texter_number", "today");
   // A STOP, or a block, in the seconds since the text: no reply could go out, so the model doesn't run.
   if (!input.reachable) return quiet("unreachable", "today");
-  // A text of only a picture or a file: the team's, unless the receptionist looks at pictures and it holds one.
-  if (input.text.hasMedia && !input.text.body.trim() && !(input.picturesEnabled && input.text.pictures > 0)) return quiet("media_only", "today");
+  // A text of only a picture or a file: the team's, unless the receptionist
+  // looks at pictures and it holds one, or the customer's texts since the last
+  // reply have words to answer, which the receptionist answers saying what it
+  // couldn't open.
+  if (input.text.hasMedia && !input.text.body.trim() && !input.text.wordsSinceReply && !(input.picturesEnabled && input.text.pictures > 0)) return quiet("media_only", "today");
   if (input.answered.conversationHour >= TEXT_REPLY_CAPS.conversationHour) return quiet("cap_conversation_hour", "cap");
   if (input.answered.conversationDay >= TEXT_REPLY_CAPS.conversationDay) return quiet("cap_conversation_day", "cap");
   if (input.answered.businessDay >= TEXT_REPLY_CAPS.businessDay) return quiet("cap_business_day", "cap");

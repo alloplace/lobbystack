@@ -412,7 +412,7 @@
     },
     "smsInstructions": {
       "label": "Instructions SMS",
-      "hint": "Ce que votre réceptionniste suit quand il répond aux SMS, en plus de ce qu'il sait de votre entreprise.",
+      "hint": "Ce que votre réceptionniste suit pour répondre aux SMS, en plus de ses connaissances sur votre entreprise.",
       "default": "Par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois.",
       "placeholder": "Par exemple : Signez chaque SMS avec le nom de la clinique.",
       "emptyHint": "Laissez vide pour utiliser les instructions par défaut : des SMS clairs et courts, avec une seule question de suivi à la fois."
@@ -545,7 +545,8 @@
     "saveFailed": "Nous n’avons pas pu enregistrer vos paramètres. Veuillez réessayer.",
     "edit": "Modifier",
     "cancel": "Annuler",
-    "editField": "Modifier : {{field}}"
+    "editField": "Modifier : {{field}}",
+    "loadFailed": "Ce réglage n'a pas pu se charger : il ne peut pas être affiché ni modifié pour l'instant."
   },
   "loading": {
     "workspace": "Chargement de l’espace de travail…",

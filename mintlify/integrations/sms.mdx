@@ -116,15 +116,15 @@ The operator disclosure is:
 
 > I agree to receive SMS alerts from LobbyStack about missed calls, new messages, appointment activity, and workspace notifications at my verified phone number. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. SMS alerts are optional.
 
-Operators can disable SMS alerts later in notification settings.
+Operators can disable SMS alerts later in notification settings. Replying `STOP`, or another opt-out word such as `ARRÊT` or "opt out", to the number the alerts come from also turns them off: that business's alerts at its own number, or the alerts of every business that texts from the shared toll-free number. `START` doesn't turn them back on. Turn on SMS alerts again in **Settings** > **Notifications**, and after `STOP` also reply `START` to that number, which lifts Twilio's block.
 
 ## Example messages
 
-Every appointment text ends with the rates notice and the `STOP` and `HELP` instructions, in the customer's language.
+Every appointment text ends with your business's mailing address and phone number, then the rates notice and the `STOP` and `HELP` instructions, in the customer's language. Canada's anti-spam law asks every commercial text to say who sent it and how to reach them. The address is the mailing address in your **Autoresponders** sending settings, where you have them, or else the one on your **Public profile** screen. The phone is your business's own number, or else your public email or website. Without any of them, the text goes out without that part.
 
 Appointment confirmation:
 
-> Example Business: Your haircut appointment is confirmed for May 24 at 2:00 PM. Msg & data rates may apply. Reply STOP to opt out or HELP for help.
+> Example Business: Your haircut appointment is confirmed for May 24 at 2:00 PM. 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100. Msg & data rates may apply. Reply STOP to opt out or HELP for help.
 
 Operator alert:
 
@@ -138,7 +138,7 @@ A customer who replies `START` or `SUBSCRIBE` can get texts again. Each business
 
 A customer who replies `STOP` to your business number opts out of your business's texts only. `START` to that number subscribes them again.
 
-LobbyStack reads a reply as a keyword only when it is the whole text. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` and `OPTOUT` (or "opt out") work like `STOP`. So does `ARRÊT`, the French `STOP`, which LobbyStack confirms once, in French, since Twilio doesn't answer it.
+LobbyStack reads a reply as a keyword only when it is the whole text. `STOPALL`, `UNSUBSCRIBE`, `END`, `QUIT`, `CANCEL`, `REVOKE` and `OPTOUT` (or "opt out") work like `STOP`. Twilio doesn't take "opt out" in two words, so LobbyStack confirms it once. So does `ARRÊT`, the French `STOP`, which LobbyStack confirms once, in French, since Twilio doesn't answer it.
 
 Recipients can reply `HELP` for support information, or `AIDE` for the same in French.
 

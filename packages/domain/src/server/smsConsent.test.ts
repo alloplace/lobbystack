@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { classifySmsConsentUpdate, classifySmsKeywordReply, isSmsKeyword, normalizeSmsKeyword, sharedSenderHelpReplyFrench, smsHelpReplyFrench, smsStopReplyFrench } from "./sms";
+import { classifySmsConsentUpdate, classifySmsKeywordReply, isSmsKeyword, normalizeSmsKeyword, sharedSenderHelpReplyFrench, smsHelpReplyFrench, smsStopReply, smsStopReplyFrench } from "./sms";
 
 describe("SMS consent classifiers", () => {
   it("normalizes keywords to alphanumeric uppercase", () => {
@@ -38,12 +38,22 @@ describe("SMS consent classifiers", () => {
     expect(classifySmsKeywordReply({ body: "Arrêt" }, "AlloPlace")).toEqual({ kind: "stop", body: "AlloPlace : Vous ne recevrez plus de textos de ce numéro. Répondez START pour les recevoir de nouveau." });
     // Twilio confirms its own English words, so LobbyStack doesn't answer them.
     expect(classifySmsKeywordReply({ body: "revoke" }, "AlloPlace")).toBeNull();
-    expect(classifySmsKeywordReply({ body: "opt out" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "OPTOUT" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "optout" }, "AlloPlace")).toBeNull();
+  });
+
+  it("confirms OPT OUT in two words, which Twilio doesn't take as its OPTOUT, once in English", () => {
+    for (const body of ["opt out", "OPT OUT", "Opt-Out", "opt_out", " Opt  out. "]) {
+      expect(classifySmsKeywordReply({ body }, "AlloPlace"), body).toEqual({ kind: "stop", body: "AlloPlace: You won't get any more texts from this number. Reply START to get them again." });
+    }
+    // When Twilio took it as its own opt-out, it confirmed it.
+    expect(classifySmsKeywordReply({ body: "opt out", optOutType: "STOP" }, "AlloPlace")).toBeNull();
+    expect(classifySmsKeywordReply({ body: "Opt out of what?" }, "AlloPlace")).toBeNull();
   });
 
   it("keeps every French reply in the GSM-7 alphabet, so it costs no more than the English", () => {
     const gsm7 = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà]*$/;
-    for (const body of [smsHelpReplyFrench("AlloPlace"), smsStopReplyFrench("AlloPlace"), sharedSenderHelpReplyFrench("AlloPlace")]) expect(body).toMatch(gsm7);
+    for (const body of [smsHelpReplyFrench("AlloPlace"), smsStopReplyFrench("AlloPlace"), sharedSenderHelpReplyFrench("AlloPlace"), smsStopReply("AlloPlace")]) expect(body).toMatch(gsm7);
   });
 
   it("tells a text that is only a keyword from one that says more", () => {

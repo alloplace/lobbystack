@@ -102,9 +102,11 @@ async function businessRefusal(tx: DatabaseTransaction, input: InfoPackageSendRe
   }
   if (input.conversationId && input.channel !== "dashboard") {
     // Only emails that went count: a visitor who had the chat's link may still ask for the email, and one
-    // the provider refused or held, as for a misheard address, may still go to the right one.
+    // the provider refused or held, as for a misheard address, may still go to the right one. A customer's
+    // text conversation stays open for good, so only its last day counts there, as one call's or chat's.
+    const lastDay = input.channel === "text" ? gte(infoPackageDeliveries.createdAt, dayAgo) : undefined;
     const inConversation = await tx.select({ packageId: infoPackageDeliveries.packageId, recipientHash: infoPackageDeliveries.recipientHash }).from(infoPackageDeliveries)
-      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), sent));
+      .where(and(eq(infoPackageDeliveries.businessId, businessId), eq(infoPackageDeliveries.conversationId, input.conversationId), ne(infoPackageDeliveries.channel, "dashboard"), sent, lastDay));
     // A call or a chat emails a package again only to the address it went to, never to a second one.
     if (inConversation.some((row) => row.packageId === input.packageId && row.recipientHash !== addressHash)) return "already_sent";
     const packages = new Set(inConversation.map((row) => row.packageId));

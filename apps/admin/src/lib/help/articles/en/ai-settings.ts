@@ -267,6 +267,10 @@ const article: HelpArticle = {
       answer: "Someone turned off that AI agent's **Answer its texts**, so your team answers the texts that come to it. Choose it in the **AI agent** dropdown and turn **Answer its texts** back on. With one receptionist, **Answer its texts** shows in **Texts** while it's off. Your receptionist also stays quiet in a conversation your team took over, until **Resume AI** on the **Messages** screen.",
     },
     {
+      question: "**Answer texts** says the setting couldn't load. What can I do?",
+      answer: "The screen couldn't read whether your receptionist answers texts, so it shows no switch rather than one that may be wrong. Select **Retry**. If it keeps happening, reload the page, and check your connection. Nothing changed: the receptionist answers texts, or not, as it did before.",
+    },
+    {
       question: "Appointment times look a few hours off. What should I check?",
       answer: "Check **Business timezone**: the receptionist offers times in that zone, so choose the city your business is in.",
     },

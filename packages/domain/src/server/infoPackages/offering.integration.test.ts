@@ -175,9 +175,13 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
       expect(delivery).toMatchObject({ channel: "text", request: "asked", status: "queued", callId: null, conversationId: texting.conversationId, contactId: texting.contactId, receptionistId: seeded.mainId, recipientEmail: "ana.lopez@example.com", firstName: "Ana", locale: "fr" });
       const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, texting.contactId));
       expect(contact!.email).toBe("ana.lopez@example.com");
-      // A text conversation emails two packages at most, as a call or chat does.
+      // A text conversation emails two packages a day at most, as a call or chat does in all.
       expect((await ask(tx, seeded, { packageId: second!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).status).toBe("queued");
       expect(await ask(tx, seeded, { packageId: third!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).toEqual({ status: "refused", reason: "conversation_limit" });
+      // It stays open for good: a day later, the customer may ask for another.
+      await as(tx, null);
+      await tx.update(infoPackageDeliveries).set({ createdAt: new Date(Date.now() - 25 * 60 * 60_000) }).where(eq(infoPackageDeliveries.conversationId, texting.conversationId));
+      expect((await ask(tx, seeded, { packageId: third!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).status).toBe("queued");
       expect(await ask(tx, seeded, { packageId: first!, channel: "text", conversationId: (await textConversation(tx, seeded, { operatorBlockedAt: new Date() })).conversationId, email: "blocked@example.com" })).toEqual({ status: "refused", reason: "blocked" });
     });
   });

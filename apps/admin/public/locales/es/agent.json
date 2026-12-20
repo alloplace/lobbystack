@@ -545,7 +545,8 @@
     "saveFailed": "No pudimos guardar sus ajustes. Inténtelo de nuevo.",
     "edit": "Editar",
     "cancel": "Cancelar",
-    "editField": "Editar: {{field}}"
+    "editField": "Editar: {{field}}",
+    "loadFailed": "No se pudo cargar este ajuste, así que no se puede mostrar ni cambiar por ahora."
   },
   "loading": {
     "workspace": "Cargando espacio de trabajo…",

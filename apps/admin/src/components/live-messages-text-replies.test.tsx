@@ -114,4 +114,18 @@ describe("someone texting who asked for a person", () => {
     expect(await screen.findByText("page.textWaitingTitle")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "page.automationResumeAi" })).toBeNull();
   });
+
+  it("says why nobody can text back when the customer can't get texts, though they're still marked waiting", async () => {
+    show(waiting, { messages: [waiting], textReplies: true, smsReplyHold: "opted_out" });
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Texter.*page\.waitingBadge/ }));
+    expect(await screen.findByText("page.textWaitingTitle")).toBeTruthy();
+    expect(screen.getByText("page.smsHold.optedOut")).toBeTruthy();
+    expect(screen.queryByText("page.textWaitingDescription")).toBeNull();
+  });
+
+  it("announces the conversation's notice to screen readers as it changes", async () => {
+    show(waiting, { messages: [waiting], textReplies: true, smsReplyHold: null });
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Texter.*page\.waitingBadge/ }));
+    expect((await screen.findByRole("status")).textContent).toBe("page.textWaitingDescription");
+  });
 });

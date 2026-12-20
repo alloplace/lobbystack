@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, textReplyReceptionists, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { appendMessage } from "../conversations";
+import { listHandoffConversations } from "../operatorActivity";
 import { receiveInboundSms } from "../sms";
 import { loadTextReplyWork } from "./job";
 import { answeringReceptionistAnswersInTransaction, listTextReplyReceptionistsInTransaction, saveTextReplyReceptionistInTransaction, textRepliesOnInTransaction } from "./receptionists";
@@ -237,7 +238,7 @@ describe.skipIf(!client)("a receptionist switched off leaves its texts to the te
       await shop.switchReceptionist(shop.kitsilanoId, false);
       await asWorker(tx);
       const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false });
-      expect(work?.decision).toMatchObject({ mode: "always", receptionistAnswers: false });
+      expect(work && !("interrupted" in work) ? work.decision : undefined).toMatchObject({ mode: "always", receptionistAnswers: false });
     });
   });
 
@@ -261,6 +262,62 @@ describe.skipIf(!client)("a receptionist switched off leaves its texts to the te
       expect(await on()).toBe(true);
       await teamText();
       expect(await shop.state(kitsilanoTexts)).toBe("human_handoff");
+    });
+  });
+
+  it("says the receptionist isn't answering a conversation it may not text: a texter outside Canada, or a business without a Canadian local number", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const shop = await seed(tx);
+      const texts = await shop.conversation(shop.kitsilanoId, { customerTextAt: minutesAgo(5) });
+      const on = async () => await shop.asOperator(async (appTx) => await textRepliesOnInTransaction(appTx, { businessId: shop.businessId, conversationId: texts }));
+      expect(await on()).toBe(true);
+      const contactOf = async () => { await asOwner(tx); return (await tx.select({ contactId: conversations.contactId }).from(conversations).where(eq(conversations.id, texts)))[0]!.contactId!; };
+      const contactId = await contactOf();
+      const canadian = (await tx.select({ phone: contacts.phone }).from(contacts).where(eq(contacts.id, contactId)))[0]!.phone;
+
+      // A Seattle phone: phase 1 texts only Canadian phones, so the reply job stays quiet (texter_number).
+      await tx.update(contacts).set({ phone: "+12065550123" }).where(eq(contacts.id, contactId));
+      expect(await on()).toBe(false);
+      // The business's own number is never answered either.
+      await asOwner(tx);
+      await tx.update(contacts).set({ phone: shop.kitsilanoNumber }).where(eq(contacts.id, contactId));
+      expect(await on()).toBe(false);
+
+      await asOwner(tx);
+      await tx.update(contacts).set({ phone: canadian }).where(eq(contacts.id, contactId));
+      expect(await on()).toBe(true);
+      // A toll-free number in place of the Canadian local one: the job stays quiet (business_number).
+      await tx.update(phoneNumbers).set({ e164: "+18885550142" }).where(eq(phoneNumbers.e164, shop.kitsilanoNumber));
+      expect(await on()).toBe(false);
+    });
+  });
+
+  it("lists a text conversation handed to the team in Action required only where the receptionist answers its texts, or the customer asked for a person", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const shop = await seed(tx);
+      const frontDeskTexts = await shop.conversation(null, { customerTextAt: minutesAgo(30) });
+      const kitsilanoTexts = await shop.conversation(shop.kitsilanoId, { customerTextAt: minutesAgo(20) });
+      const askedForPerson = await shop.conversation(null, { customerTextAt: minutesAgo(10) });
+      await asOwner(tx);
+      const [chat] = await tx.insert(conversations).values({ businessId: shop.businessId, channel: "web_chat" }).returning({ id: conversations.id });
+      await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: minutesAgo(5) }).where(inArray(conversations.id, [frontDeskTexts, kitsilanoTexts, askedForPerson, chat!.id]));
+      await tx.update(conversations).set({ teamRequestedAt: minutesAgo(10) }).where(eq(conversations.id, askedForPerson));
+      const listed = async () => (await shop.asOperator(async (appTx) => await listHandoffConversations(appTx, shop.businessId))).map((row) => row.id).sort();
+
+      expect(await listed()).toEqual([frontDeskTexts, kitsilanoTexts, askedForPerson, chat!.id].sort());
+      // Kitsilano clinic's texts go to the team as if Answer texts were off.
+      await shop.switchReceptionist(shop.kitsilanoId, false);
+      expect(await listed()).toEqual([frontDeskTexts, askedForPerson, chat!.id].sort());
+      // Answer texts off: every text conversation is the team's, so only a customer waiting for a person needs action.
+      await shop.asOperator(async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "off", audit: { actorUserId: shop.owner } }));
+      expect(await listed()).toEqual([askedForPerson, chat!.id].sort());
+      await shop.asOperator(async (appTx) => await saveTextReplyModeInTransaction(appTx, { businessId: shop.businessId, mode: "always", audit: { actorUserId: shop.owner } }));
+      expect(await listed()).toEqual([frontDeskTexts, askedForPerson, chat!.id].sort());
+      // The same where the deployment doesn't answer texts.
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "false");
+      expect(await listed()).toEqual([askedForPerson, chat!.id].sort());
     });
   });
 });

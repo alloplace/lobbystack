@@ -10,7 +10,10 @@ import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 // business didn't give, the AI's name on a conversation's first reply, and at
 // most 4 segments. The download links of the packages the receptionist
 // shared go at its end, whole, each on a line of its own
-// (docs/features/info-packages.md#give-a-package-by-text).
+// (docs/features/info-packages.md#give-a-package-by-text). After a booking
+// that asks whether the customer wants texts about their appointments, the
+// question goes after the words, whole, in the customer's language: the
+// reply job adds it (reminderQuestion), never the model.
 
 /** The most segments a reply takes: 612 characters in GSM-7, 268 in UCS-2. */
 export const TEXT_REPLY_MAX_SEGMENTS = 4;
@@ -39,11 +42,27 @@ export const TEXT_BOOKING_CONFIRMATION = "Once bookAppointment says the appointm
 /**
  * The question a booking by text ends with while the customer never said
  * whether they want texts about their appointments (the reminder question,
- * docs/roadmap/sms-ai-replies.md). It says what they would get, and ends with
- * the opt-out line every appointment text ends with (SMS_OPT_OUT_FOOTER in
- * the domain), whose STOP and HELP carriers act on.
+ * docs/roadmap/sms-ai-replies.md), in their language. It says what they would
+ * get, and ends with the opt-out line every appointment text ends with
+ * (SMS_OPT_OUT_FOOTER in the domain), whose STOP and HELP carriers act on. The
+ * writer adds it after the reply's words, whole, so the disclosure is never
+ * cut or reworded (writeTextReply). Its words avoid letters outside GSM-7,
+ * such as Spanish í, so it costs the segments the English one does.
  */
-export const TEXT_REMINDER_QUESTION = "Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+const REMINDER_QUESTIONS: Record<InterfaceLocale, string> = {
+  en: "Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.",
+  fr: "Pouvons-nous vous texter au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de donn\u00E9es peuvent s'appliquer. R\u00E9pondez STOP pour vous d\u00E9sabonner ou HELP pour obtenir de l'aide.",
+  es: "\u00BFPodemos enviarle mensajes sobre sus citas, como un recordatorio el dia anterior? Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja o HELP para obtener ayuda.",
+  sr: "Mozemo li da vam saljemo poruke o terminima, kao podsetnik dan ranije? Mogu se naplatiti poruke i prenos podataka. Odgovorite STOP za odjavu ili HELP za informacije.",
+};
+
+/** The reminder question in a language, ending with the opt-out line (its test checks the domain's). */
+export function reminderQuestion(locale: InterfaceLocale): string {
+  return REMINDER_QUESTIONS[locale];
+}
+
+/** The reminder question in English. */
+export const TEXT_REMINDER_QUESTION = reminderQuestion("en");
 
 /** Saving the customer's answer, which recordTextPreference hands the reply job to save with the reply. */
 export const TEXT_SAVE_ANSWER = "Whenever the customer says whether they want texts about their appointments, save their answer with recordTextPreference, even several texts after you asked. Their answer replaces the one on file: a no means no texts about their appointments. Only an answer about these texts counts: a yes to a time or to booking isn't a yes to texts. Tell them what they'll get only after recordTextPreference has saved it.";
@@ -79,16 +98,17 @@ export function textCodeNote(snapshot: Pick<BusinessContextSnapshot, "receptioni
 }
 
 /**
- * What a booking by text says about other texts, by the answer on file: the
- * question while there is none, a confirmation text for a customer who
- * agreed, and nothing otherwise. Only a booking in the business's own
- * calendar under the number texting is covered: a scheduler confirms and
- * reminds by email, and another number has an answer of its own.
+ * What a booking by text says about other texts, by the answer on file: while
+ * there is none, the question the writer adds after the reply, which the
+ * model mustn't ask itself; a confirmation text for a customer who agreed;
+ * and nothing otherwise. Only a booking in the business's own calendar under
+ * the number texting is covered: a scheduler confirms and reminds by email,
+ * and another number has an answer of its own.
  */
 export function textBookingGuidance(consent: SmsConsentOnFile | undefined): string {
   const confirm = "Once bookAppointment says the appointment is booked, confirm it in your reply with its day, time and service.";
   const covered = "unless the booking is under another number than the one texting, or the booking answer says how a scheduler confirms it";
-  if (consent === "not_asked") return `${confirm} The customer hasn't said whether they want texts about their appointments, so end that reply with this question, ${covered}. Write it in the language of their latest text, but keep STOP and HELP in English: "${TEXT_REMINDER_QUESTION}"`;
+  if (consent === "not_asked") return `${confirm} Don't ask whether they want texts or reminders about their appointments, and don't offer or promise any: where it applies, a question about them is added after your reply by itself.`;
   if (consent === "subscribed") return `${confirm} The customer agreed to texts about their appointments, so add that they'll also get a confirmation text, ${covered}.`;
   return TEXT_BOOKING_CONFIRMATION;
 }
@@ -134,11 +154,20 @@ export function textLanguage(text: string): "en" | "fr" | "es" | undefined {
   return counts.find(({ language, count }) => count >= 2 && counts.every((other) => other.language === language || count > 2 * other.count))?.language;
 }
 
+// What says a reply comes from an AI: the AI's name beside an assistant's
+// ("AI assistant", "assistant IA", "asistente de IA", "AI asistent",
+// "receptionist (AI)"), "an AI" and its French and Spanish words, or a
+// virtual assistant. AI and IA alone aren't enough: they are other things
+// too, such as a vet's artificial insemination, and "j'ai" holds "ai".
+const AI_NAME = String.raw`(?:AI|A\.I\.|IA|I\.A\.)`;
+const ASSISTANT_NAME = String.raw`(?:[Aa]ssistant|[Aa]ssistante|[Aa]sistente|[Aa]sistent|[Rr]eceptionist|[Rr]\u00E9ceptionniste|[Rr]ecepcionista|[Cc]hat ?bot|[Bb]ot)`;
+const BETWEEN = String.raw`[\s\-(),:']+`;
+const SAYS_AI = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])(?:${AI_NAME}${BETWEEN}(?:\p{L}+${BETWEEN})?${ASSISTANT_NAME}|${ASSISTANT_NAME}${BETWEEN}(?:\p{L}+${BETWEEN}){0,2}${AI_NAME}|(?:[Aa]n|[Uu]ne|[Uu]na|[Uu]n)\s+${AI_NAME})(?![\p{L}\p{N}])`, "u");
+
 /** Whether a reply's start already says it comes from an AI, in English, French, Spanish or Serbian. */
 function namesAi(text: string): boolean {
   const start = text.slice(0, 200);
-  return /(^|[^\p{L}\p{N}])(AI|A\.I\.|IA|I\.A\.)(?![\p{L}\p{N}])/u.test(start)
-    || /\b(virtual assistant|assistant virtuel|assistante virtuelle|asistente virtual|virtuelni asistent)\b/i.test(start);
+  return SAYS_AI.test(start) || /\b(virtual assistant|assistant virtuel|assistante virtuelle|asistente virtual|virtuelni asistent)\b/i.test(start);
 }
 
 // Markdown a model may write even when asked not to, taken out line by line
@@ -257,6 +286,12 @@ export type SmsTextOptions = {
   maxSegments?: number;
   /** The package links the receptionist shared: each goes whole after the words, which are cut to leave room for them. */
   links?: ReadonlyArray<TextPackageLink>;
+  /**
+   * A question the reply's words end with, whole, such as the reminder
+   * question: the words are cut to leave room for it, before the links. Left
+   * out when there are no words, or they already end with a STOP and HELP line.
+   */
+  question?: string;
 };
 
 export type SmsText = {
@@ -271,13 +306,18 @@ export type SmsText = {
   cut: boolean;
   /** How many package links the reply ends with. */
   links: number;
+  /** Whether the question was added after the words. */
+  asked?: boolean;
 };
+
+/** A STOP and HELP line, as the reminder question and every appointment text end with. */
+const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
 
 /**
  * A model's reply as a text: plain, with only the business's own addresses,
- * the AI label in front of a first reply that didn't say it, the package
- * links after it, and cut at the end of the last sentence that fits in 4
- * segments with the links.
+ * the AI label in front of a first reply that didn't say it, the question
+ * after the words, the package links after them, and cut at the end of the
+ * last sentence that fits in 4 segments with the question and the links.
  */
 export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
   const plain = plainCharacters(plainText(reply));
@@ -286,11 +326,13 @@ export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText 
   const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
   // The label goes first, so the links leave it room: a first reply that is only a link still says it's an AI.
   const label = options.aiLabel && !namesAi(body) ? AI_LABELS[options.aiLabel.locale](options.aiLabel.businessName) : "";
-  const lines = options.links?.length ? linkLines(options.links, max, label.trimEnd()) : [];
+  const question = options.question && body && !OPT_OUT_LINE.test(body) ? plainCharacters(options.question) : "";
+  const lines = options.links?.length ? linkLines(options.links, max, [label.trimEnd(), question].filter(Boolean).join(" ")) : [];
   const links = lines.join("\n");
   const labeled = Boolean(label && (body || links));
   const words = labeled ? `${label}${body}`.trimEnd() : body;
-  const fitted = fitSegments(words, max, links ? `\n\n${links}` : "");
-  const text = [fitted.text, links].filter(Boolean).join("\n\n");
-  return { text, segments: text ? estimateSmsSegments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length };
+  const fitted = fitSegments(words, max, `${question ? ` ${question}` : ""}${links ? `\n\n${links}` : ""}`);
+  const asked = Boolean(question && fitted.text);
+  const text = [asked ? `${fitted.text} ${question}` : fitted.text, links].filter(Boolean).join("\n\n");
+  return { text, segments: text ? estimateSmsSegments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length, ...(asked ? { asked } : {}) };
 }

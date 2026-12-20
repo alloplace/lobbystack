@@ -133,7 +133,7 @@ The columns the fork added to them:
 | `billing_accounts.allowances_since` | `0148` | Where the month's allowances start counting, written only when a business switches between a pack and a subscription; null, the whole month, for every other business |
 | `billing_accounts.replaced_subscription_id` | `0148` | The subscription a pack replaced, which LobbyStack treats as ended from the pack's payment while `billing.endPlanForPack` ends it at the provider; null for every other business |
 | `billing_usage_events.top_up_quantity` | `0154` | The part of `quantity` a top-up paid for, which the month's usage, the spending cap and `billable_quantity` leave out; 0 on every other row |
-| `billing_usage_months.ai_sms_segments_used`, `ai_sms_blocked` | `0187` | The receptionist's reply segments this month and whether they stopped at the allowance, as each other kind has (on `develop/sms`) |
+| `billing_usage_months.ai_sms_segments_used`, `ai_sms_blocked` | `0187` | The receptionist's reply segments this month and whether they stopped at the allowance, as each other kind has (on `develop/sms`). `ai_sms_blocked` is true from the month's first day on a plan that includes no replies, such as Free, with nothing used, so a reader that counts businesses stopped by their replies also asks for `ai_sms_segments_used > 0`, as the control panel does since fork PR #363 |
 | `billing_packs.ai_sms_used` | `0187` | What the receptionist's replies drew from the pack, between 0 and what its pack's row gives (on `develop/sms`) |
 
 ## Know the migrations

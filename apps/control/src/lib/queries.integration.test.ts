@@ -174,6 +174,22 @@ describe.skipIf(!testUrl)("the panel's questions, asked as lobbystack_control", 
     });
   });
 
+  it("doesn't count a business whose plan has no replies to texts as stopped by them", async () => {
+    await asControl(async (db, { birch }) => {
+      // Free includes no replies, so billing marks them used up from the start of each month, with none sent.
+      expect((await queries.usageByBusiness(db, queries.currentMonth(), 10_000)).find((row) => row.id === birch)).toMatchObject({ ai_sms_segments_used: 0, blocked: false });
+      expect(await queries.businessUsageMonths(db, birch)).toEqual([expect.objectContaining({ blocked: null })]);
+      const stopped = async () => (await queries.costByMonth(db, 1))[0]?.blocked_businesses ?? 0;
+      const before = await stopped();
+      await client.query("reset role");
+      await client.query("update billing_usage_months set ai_sms_blocked = false where business_id = $1", [birch]);
+      await client.query(`set local role ${CONTROL_ROLE}`);
+      expect(await stopped()).toBe(before);
+    }, async (db, { birch }) => {
+      await db.query("insert into billing_usage_months (business_id, period_key, ai_sms_segments_used, ai_sms_blocked) values ($1, to_char(now(), 'YYYY-MM'), 0, true)", [birch]);
+    });
+  });
+
   it("finds accounts and shows one in full", async () => {
     await asControl(async (db, { alder, owner, tag, plan }) => {
       const [found, ...more] = await queries.accountList(db, { search: `owner-${tag}` });

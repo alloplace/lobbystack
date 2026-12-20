@@ -1,10 +1,10 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { billingAccounts,businessContextSnapshots, businessHours, businessMemberships, businesses, contacts, createDatabaseClient, notifications, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, phoneNumbers, receptionistProfiles, services, smsConsentEvents, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts,businessContextSnapshots, businessHours, businessMemberships, businessPublicProfiles, businesses, contacts, createDatabaseClient, infoPackageSettings, notifications, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, phoneNumbers, receptionistProfiles, services, smsConsentEvents, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { OPERATOR_SMS_DISCLOSURE_VERSION } from "@lobbystack/shared";
 
 import { createAppointmentChangeVerification, issueAppointmentChangeOtp } from "./appointmentChanges";
@@ -13,7 +13,7 @@ import type { SmsConsentAnswer } from "./contactSmsConsent";
 import { refreshBusinessSnapshot } from "./knowledge";
 import { CANCELLATION_CONFIRMATION, defaultOperatorNotificationEventPreferences, queueOperatorAlert, resolveNotificationDelivery } from "./notifications";
 import { createAppointmentForApi } from "./publicApi/operations";
-import { receiveSharedSenderSms, sharedSenderHelpReply, sharedSenderHelpReplyFrench, sharedSenderStartReply, smsStopReplyFrench } from "./sms";
+import { receiveSharedSenderSms, sharedSenderHelpReply, sharedSenderHelpReplyFrench, sharedSenderStartReply, smsStopReply, smsStopReplyFrench } from "./sms";
 
 // A test that names the deployment gives it the AlloPlace brand file.
 const brand = vi.hoisted(() => ({ appBaseUrl: null as string | null }));
@@ -149,7 +149,14 @@ async function seed(tx: DatabaseTransaction, options: { selfHosted: boolean; own
     // Every event in the test's one transaction has the same timestamp, so compare them as a set.
     return { status: row?.status ?? null, source: row?.source ?? null, events: events.map((event) => `${event.action} ${event.source}`).sort() };
   };
-  return { businessId, ownNumber, book, bookByApi, addContact, deliver, operatorCancel, operatorAlertSender, changeCode, snapshotSmsNumber, replaceNumber, consent };
+  /** Whether the alert texts this phone agreed to are revoked here, and the consent events about them. */
+  const alertConsent = async (memberPhone: string) => {
+    await asOwner(tx);
+    const [row] = await tx.select({ grantedAt: operatorNotificationPreferences.smsConsentGrantedAt, revokedAt: operatorNotificationPreferences.smsConsentRevokedAt }).from(operatorNotificationPreferences).where(and(eq(operatorNotificationPreferences.businessId, businessId), eq(operatorNotificationPreferences.smsConsentPhone, memberPhone)));
+    const events = await tx.select({ action: smsConsentEvents.action, source: smsConsentEvents.source }).from(smsConsentEvents).where(and(eq(smsConsentEvents.businessId, businessId), eq(smsConsentEvents.phone, memberPhone), eq(smsConsentEvents.recipientType, "operator")));
+    return { revoked: Boolean(row?.revokedAt && row.grantedAt && row.revokedAt >= row.grantedAt), events: events.map((event) => `${event.action} ${event.source}`).sort() };
+  };
+  return { businessId, ownNumber, ownerPhone, book, bookByApi, addContact, deliver, operatorCancel, operatorAlertSender, changeCode, snapshotSmsNumber, replaceNumber, consent, alertConsent };
 }
 
 /** A text from this phone to the shared sender, applied as the webhook applies it. */
@@ -340,6 +347,34 @@ describe.skipIf(!client)("STOP and START to the shared sender", () => {
     });
   });
 
+  it("stops the alerts a team member gets by text from the shared sender when they text it an opt-out word, and confirms ARRÊT and OPT OUT", async () => {
+    brand.appBaseUrl = "https://demo.alloplace.com";
+    await rollbackTest(async (tx) => {
+      const sharedOnly = await seed(tx, { selfHosted: false, ownNumber: false });
+      const alsoShared = await seed(tx, { selfHosted: false, ownNumber: false });
+      const ownNumber = await seed(tx, { selfHosted: false });
+      // One team member whose phone gets all three businesses' alerts.
+      await asOwner(tx);
+      await tx.update(operatorNotificationPreferences).set({ smsConsentPhone: sharedOnly.ownerPhone }).where(inArray(operatorNotificationPreferences.businessId, [alsoShared.businessId, ownNumber.businessId]));
+      // Twilio knows only one-word English opt-outs, so the confirmation is LobbyStack's, even with no contact anywhere.
+      expect(await textShared(tx, sharedOnly.ownerPhone, "Arrêt")).toEqual({ reply: smsStopReplyFrench("AlloPlace"), contactsChanged: 0 });
+      for (const business of [sharedOnly, alsoShared]) expect(await business.alertConsent(sharedOnly.ownerPhone)).toEqual({ revoked: true, events: ["operator_alert_consent_revoked shared_sender:ARRET"] });
+      // A business with a number of its own texts its alerts from it, which the opt-out didn't name.
+      expect(await ownNumber.alertConsent(sharedOnly.ownerPhone)).toEqual({ revoked: false, events: [] });
+      // Nothing more to stop: a second ARRÊT changes nothing, but as for a phone no business has, the one confirmation goes again.
+      expect(await textShared(tx, sharedOnly.ownerPhone, "ARRET")).toEqual({ reply: smsStopReplyFrench("AlloPlace"), contactsChanged: 0 });
+      expect(await sharedOnly.alertConsent(sharedOnly.ownerPhone)).toEqual({ revoked: true, events: ["operator_alert_consent_revoked shared_sender:ARRET"] });
+
+      // OPT OUT in two words, in English; STOP, which Twilio confirms, gets no reply of LobbyStack's.
+      const second = await seed(tx, { selfHosted: false, ownNumber: false });
+      expect(await textShared(tx, second.ownerPhone, "opt out")).toEqual({ reply: smsStopReply("AlloPlace"), contactsChanged: 0 });
+      expect(await second.alertConsent(second.ownerPhone)).toEqual({ revoked: true, events: ["operator_alert_consent_revoked shared_sender:OPTOUT"] });
+      const third = await seed(tx, { selfHosted: false, ownNumber: false });
+      expect(await textShared(tx, third.ownerPhone, "STOP")).toEqual({ reply: null, contactsChanged: 0 });
+      expect(await third.alertConsent(third.ownerPhone)).toEqual({ revoked: true, events: ["operator_alert_consent_revoked shared_sender:STOP"] });
+    });
+  });
+
   it("lets only the worker list a phone's businesses", async () => {
     await rollbackTest(async (tx) => {
       const customer = phone();
@@ -354,6 +389,19 @@ describe.skipIf(!client)("STOP and START to the shared sender", () => {
       await asApp(tx);
       await expect(tx.transaction(async (inner) => await inner.execute(sql`select app.list_businesses_by_contact_phone(${customer})`))).rejects.toThrow();
       await asOwner(tx);
+    });
+  });
+
+  it("lets only the worker stop a team member's alert texts", async () => {
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false, ownNumber: false });
+      const revoke = (inner: DatabaseTransaction) => inner.execute(sql`select app.revoke_operator_alert_texts(${business.ownerPhone}, 'keyword:STOP', ${business.businessId}::uuid)`);
+      await asApp(tx);
+      await expect(tx.transaction(async (inner) => { await inner.execute(sql`select set_config('app.actor_type', 'operator', true)`); await revoke(inner); })).rejects.toThrow();
+      // The worker's login without the worker's context is refused too.
+      await asWorker(tx);
+      await expect(tx.transaction(async (inner) => { await revoke(inner); })).rejects.toMatchObject({ cause: { code: "42501", message: "only the worker revokes alert texts" } });
+      expect(await business.alertConsent(business.ownerPhone)).toEqual({ revoked: false, events: [] });
     });
   });
 });
@@ -372,6 +420,53 @@ describe.skipIf(!client)("text consent a business sends through the API or MCP",
         await business.bookByApi(customer);
         expect(await business.consent(customer)).toMatchObject({ status: "subscribed", events: ["reminder_consent_granted appointment_booking"] });
       }
+    });
+  });
+});
+
+describe.skipIf(!client)("who an appointment text says it's from", () => {
+  const FOOTER = "Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+  /** The footer as a pattern: every character a regular expression gives a meaning to, escaped. */
+  const FOOTER_PATTERN = FOOTER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const TORONTO = { addressLine1: "1 Front St W", city: "Toronto", region: "ON", postalCode: "M5J 2X5", countryCode: "CA" };
+  /** The bodies of the appointment's confirmation, reminder and, once cancelled, cancellation text. */
+  const bodies = async (business: Awaited<ReturnType<typeof seed>>) => {
+    const appointmentId = await business.book(phone(), "agreed");
+    const texts = [];
+    for (const kind of ["booking_confirmation", "appointment_reminder"]) texts.push(await business.deliver(appointmentId, kind));
+    await business.operatorCancel(appointmentId);
+    texts.push(await business.deliver(appointmentId, CANCELLATION_CONFIRMATION));
+    return texts.map((text) => (text?.kind === "ready" ? text.delivery.body : `not sent: ${text?.kind}`));
+  };
+
+  it("ends each with the public page's address and the business's own number, before the opt-out line", async () => {
+    vi.stubEnv("TWILIO_ALERT_SMS_FROM", SHARED);
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false });
+      await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, published: false, ...TORONTO, publicEmail: "hello@javor.example" });
+      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. 1 Front St W, Toronto, ON M5J 2X5, \\(416\\) 555-${business.ownNumber!.slice(-4)}\\. ${FOOTER_PATTERN}$`));
+    });
+  });
+
+  it("gives the mailing address saved for packages first, and the public email when the business has no number that takes calls", async () => {
+    vi.stubEnv("TWILIO_ALERT_SMS_FROM", SHARED);
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false });
+      await tx.update(phoneNumbers).set({ voiceEnabled: false }).where(eq(phoneNumbers.businessId, business.businessId));
+      await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, ...TORONTO, publicEmail: "hello@javor.example" });
+      await tx.insert(infoPackageSettings).values({ businessId: business.businessId, senderName: "Javor", replyTo: "hello@javor.example", mailingAddress: "PO Box 12, Station A\nToronto ON M5W 1A2" });
+      for (const body of await bodies(business)) expect(body.endsWith(` PO Box 12, Station A, Toronto ON M5W 1A2, hello@javor.example. ${FOOTER}`)).toBe(true);
+    });
+  });
+
+  it("leaves the text as it was for a business with no address, number, email or website", async () => {
+    vi.stubEnv("TWILIO_ALERT_SMS_FROM", SHARED);
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false, ownNumber: false });
+      const [confirmation, reminder, cancellation] = await bodies(business);
+      expect(confirmation).toMatch(new RegExp(`^Javor: your Cut appointment is confirmed for [^.]+\\. ${FOOTER_PATTERN}$`));
+      expect(reminder).toMatch(new RegExp(`^Reminder from Javor: your Cut appointment is scheduled for [^.]+\\. ${FOOTER_PATTERN}$`));
+      expect(cancellation).toMatch(new RegExp(`^Javor: your Cut appointment on [^.]+ is cancelled\\. ${FOOTER_PATTERN}$`));
     });
   });
 });

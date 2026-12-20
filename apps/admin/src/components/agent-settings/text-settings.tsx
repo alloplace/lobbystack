@@ -71,15 +71,23 @@ function useTextReplySetting(businessId: string, enabled: boolean) {
     ...current,
     receptionists: current.receptionists.map((receptionist) => receptionist.receptionistId === change.receptionistId ? { ...receptionist, answers: saved.answers } : receptionist),
   }));
-  return { loading: !businessId || query.isLoading, saved: query.data, save, saveReceptionist };
+  // A failed read leaves nothing to show: the switches say so and offer Retry instead of looking off.
+  return { loading: !businessId || query.isLoading, failed: query.isError, retry: () => void query.refetch(), saved: query.data, save, saveReceptionist };
+}
+
+/** Where a switch would be when its setting couldn't be read: Retry. */
+function RetryLoad({ retry }: { retry: () => void }) {
+  const { t } = useTranslation("agent");
+  return <Button onClick={retry} size="sm" type="button" variant="outline">{t("agent:actions.retry")}</Button>;
 }
 
 /**
  * Whether the receptionist answers the texts people send the business's
  * number. Without a Canadian local number of the business's own it can't go
- * on, and says why; where it's on it can still go off.
+ * on, and says why; where it's on it can still go off. When the setting
+ * couldn't be read (failed), it says so and offers Retry.
  */
-export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: TextReplySettings | undefined; canManage: boolean; loading: boolean; save: SaveTexts<TextReplyMode> }) {
+export function AnswerTextsItem({ saved, canManage, loading, failed, retry, save }: { saved: TextReplySettings | undefined; canManage: boolean; loading: boolean; failed: boolean; retry: () => void; save: SaveTexts<TextReplyMode> }) {
   const { t } = useTranslation("agent");
   const [on, setOn] = useState(saved?.mode === "always");
   useEffect(() => {
@@ -113,10 +121,13 @@ export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: Te
           </ItemDescription>
         ) : null}
         {status ? <ItemDescription>{status}</ItemDescription> : null}
+        {failed && !saved ? <ItemDescription role="status">{t("agent:actions.loadFailed")}</ItemDescription> : null}
       </ItemContent>
       <ItemActions>
         {loading ? (
           <Skeleton className="h-5 w-8 rounded-full" />
+        ) : failed && !saved ? (
+          <RetryLoad retry={retry} />
         ) : (
           <Switch
             aria-label={t("agent:fields.answerTexts.label")}
@@ -133,9 +144,10 @@ export function AnswerTextsItem({ saved, canManage, loading, save }: { saved: Te
 /**
  * Whether one receptionist answers the texts that come to it while Answer
  * texts is on. It can change while Answer texts is off, and says the team
- * answers every text then.
+ * answers every text then. When the setting couldn't be read (failed), it
+ * says so and offers Retry.
  */
-export function ReceptionistTextsItem({ answers, businessOn, canManage, loading, save }: { answers: boolean | undefined; businessOn: boolean; canManage: boolean; loading: boolean; save: SaveTexts<boolean> }) {
+export function ReceptionistTextsItem({ answers, businessOn, canManage, loading, failed, retry, save }: { answers: boolean | undefined; businessOn: boolean; canManage: boolean; loading: boolean; failed: boolean; retry: () => void; save: SaveTexts<boolean> }) {
   const { t } = useTranslation("agent");
   const [on, setOn] = useState(answers !== false);
   useEffect(() => {
@@ -162,10 +174,13 @@ export function ReceptionistTextsItem({ answers, businessOn, canManage, loading,
         <ItemDescription>{t("agent:fields.receptionistTexts.hint")}</ItemDescription>
         {answers !== undefined && !businessOn ? <ItemDescription>{t("agent:fields.receptionistTexts.businessOff")}</ItemDescription> : null}
         {status ? <ItemDescription>{status}</ItemDescription> : null}
+        {failed && answers === undefined ? <ItemDescription role="status">{t("agent:actions.loadFailed")}</ItemDescription> : null}
       </ItemContent>
       <ItemActions>
         {loading ? (
           <Skeleton className="h-5 w-8 rounded-full" />
+        ) : failed && answers === undefined ? (
+          <RetryLoad retry={retry} />
         ) : (
           <Switch
             aria-label={t("agent:fields.receptionistTexts.label")}
@@ -276,7 +291,7 @@ export function useTextSettings({ enabled, businessId, settingsOf, receptionistI
   }, [listed, settingsOf]);
   if (!enabled) return { answer: null, receptionist: null, instructions: null, section: null };
   const editable = canManage && setting.saved?.canEdit !== false;
-  const answer = <AnswerTextsItem key={`answer-texts:${businessId}`} canManage={editable} loading={setting.loading} save={setting.save} saved={setting.saved} />;
+  const answer = <AnswerTextsItem key={`answer-texts:${businessId}`} canManage={editable} failed={setting.failed} loading={setting.loading} retry={setting.retry} save={setting.save} saved={setting.saved} />;
   const target = listed?.receptionistId ?? receptionistId;
   const receptionist = (
     <ReceptionistTextsItem
@@ -284,7 +299,9 @@ export function useTextSettings({ enabled, businessId, settingsOf, receptionistI
       answers={setting.saved ? listed?.answers ?? true : undefined}
       businessOn={setting.saved?.mode === "always"}
       canManage={editable && target !== null}
+      failed={setting.failed}
       loading={setting.loading}
+      retry={setting.retry}
       save={(answers) => setting.saveReceptionist({ receptionistId: target!, answers })}
     />
   );

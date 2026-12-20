@@ -117,10 +117,11 @@ The next step of the same dialog, after **Send code**.
 - Alert texts come from the business's own phone number when it has one that can send texts. Otherwise they come from a number the app uses for alerts, when there is one.
 - Your confirmed mobile number belongs to your account. In another business, turning on **SMS** only asks you to agree to alert texts and select **Turn on**, unless you choose **Use a different number**.
 - Turning on text alerts means you agree to get them. As the dialog says, how often they come varies, message and data rates may apply, and you can reply `STOP` to opt out or `HELP` for help. You can also turn off **SMS** here at any time.
-- Alerts about website chats, **New website chat message**, **Website chat reached its daily limit** and **Visitor asking for a person**, are set on the **Website widget** screen. Its **Email** and **SMS** switches are the same ones as here.
 
 ## Good to know about the Notifications screen (continued)
 
+- Replying `STOP`, or another word that opts out such as `ARRÊT` or `OPT OUT`, to the number your alerts come from turns off your text alerts from that number: the business's, when it's the business's own number, or every business's whose alerts come from the app's alert number. Replying `START` doesn't turn them back on. To get them again, turn on **SMS** here, and after `STOP` also text `START` to that number, which lifts the block the texting service put on it.
+- Alerts about website chats, **New website chat message**, **Website chat reached its daily limit** and **Visitor asking for a person**, are set on the **Website widget** screen. Its **Email** and **SMS** switches are the same ones as here.
 - The email after each call is written in each reader's dashboard language, which they choose on the **Preferences** tab, and it needs the **Email** channel on.
 - Replying to the email after each call writes to an owner of the business, not to the caller.
 

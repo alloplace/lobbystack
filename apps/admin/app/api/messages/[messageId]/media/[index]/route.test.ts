@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   fetchMedia: vi.fn(),
   configured: vi.fn(),
   report: vi.fn(),
+  limit: vi.fn(),
   /** The business the signed-in member opened. */
   transaction: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("@/lib/api-helpers", async (original) => ({
   },
 }));
 vi.mock("@/lib/error-reporting", () => ({ reportServerError: mocks.report }));
+vi.mock("@/lib/fixed-window-limit", async (original) => ({ ...await original<typeof import("@/lib/fixed-window-limit")>(), enforceFixedWindow: mocks.limit }));
 vi.mock("@/lib/twilio-provider", () => ({ getTwilioProvider: () => ({ fetchMessageMedia: mocks.fetchMedia }), twilioConfigured: mocks.configured }));
 vi.mock("@lobbystack/domain", () => ({ loadTextMediaInTransaction: mocks.load }));
 
@@ -41,6 +43,7 @@ const get = (index: string, id = messageId) => GET(new Request(`http://localhost
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.configured.mockReturnValue(true);
+  mocks.limit.mockResolvedValue({ allowed: true });
   mocks.load.mockResolvedValue({ messageSid, mediaSid, contentType: "image/jpeg" });
   mocks.fetchMedia.mockResolvedValue({ body: picture, contentType: "image/jpeg" });
 });
@@ -54,7 +57,7 @@ describe("GET /api/messages/{messageId}/media/{index}", () => {
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "content-type": "image/jpeg",
       "content-disposition": "inline; filename=\"picture-2.jpg\"",
-      "cache-control": "private, max-age=3600",
+      "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
       "cross-origin-resource-policy": "same-origin",
@@ -98,6 +101,26 @@ describe("GET /api/messages/{messageId}/media/{index}", () => {
     const large = await get("0");
     expect(large.status).toBe(413);
     expect(await large.json()).toMatchObject({ code: "media_too_large" });
+  });
+
+  it("counts each fetch from Twilio against the person's and the business's hourly limits, and stops at either", async () => {
+    await get("0");
+    expect(mocks.limit).toHaveBeenCalledWith([
+      expect.objectContaining({ key: expect.stringContaining("user_1"), limit: 600, windowSeconds: 3600, reason: "rate_limit_user_hour" }),
+      expect.objectContaining({ key: expect.stringContaining(businessId), limit: 3000, windowSeconds: 3600, reason: "rate_limit_business_hour" }),
+    ]);
+
+    mocks.limit.mockResolvedValueOnce({ allowed: false, status: 429, reason: "rate_limit_user_hour" });
+    const limited = await get("0");
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ code: "rate_limit_user_hour" });
+    expect(mocks.fetchMedia).toHaveBeenCalledTimes(1);
+
+    // A file the business doesn't have counts nothing.
+    mocks.limit.mockClear();
+    mocks.load.mockResolvedValueOnce(null);
+    await get("0");
+    expect(mocks.limit).not.toHaveBeenCalled();
   });
 
   it("answers 503 where Twilio isn't set up, and 502 with an error ID when Twilio fails", async () => {

@@ -2,6 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, businesses, infoPackageSettings, type DatabaseTransaction } from "@lobbystack/db";
 
+import { publicProfileAddress } from "../senderIdentification";
 import type { InfoPackageSettingsInput } from "./input";
 import { refreshSnapshotForInfoPackages } from "./refresh";
 
@@ -34,8 +35,7 @@ async function suggestions(tx: DatabaseTransaction, businessId: string): Promise
   const [business] = await tx.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   const [profile] = await tx.select({ line1: businessPublicProfiles.addressLine1, line2: businessPublicProfiles.addressLine2, city: businessPublicProfiles.city, region: businessPublicProfiles.region, postalCode: businessPublicProfiles.postalCode })
     .from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
-  const cityLine = [profile?.city, [profile?.region, profile?.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  return { senderName: (business?.name ?? "").slice(0, 80), mailingAddress: [profile?.line1, profile?.line2, cityLine].filter(Boolean).join(", ").slice(0, 300) };
+  return { senderName: (business?.name ?? "").slice(0, 80), mailingAddress: profile ? publicProfileAddress(profile).slice(0, 300) : "" };
 }
 
 export async function loadInfoPackageSettingsInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<InfoPackageSettingsView> {

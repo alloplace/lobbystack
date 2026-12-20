@@ -2,12 +2,12 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { businesses, businessMemberships, contacts, conversations, createDatabaseClient, messages, phoneNumbers, users, webhookEndpoints, webhookEvents, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { aiTraces, businesses, businessMemberships, contacts, conversations, createDatabaseClient, messages, phoneNumbers, users, webhookEndpoints, webhookEvents, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { apiTextSchema, apiWebhookEventSchemas, EXPIRED_TEXT_BODY, type WebhookEventType } from "@lobbystack/shared";
 
 import { markSmsFailed, markSmsSent, receiveInboundSms, updateSmsDeliveryStatus } from "../sms";
 import { PublicApiError } from "./errors";
-import type { ApiKeyCaller } from "./operations";
+import { getAiTraceForApi, listAiTracesForApi, type ApiKeyCaller } from "./operations";
 import { getTextForApi } from "./texts";
 import { encryptWebhookSecret, generateWebhookSecret } from "./webhookTransport";
 
@@ -242,6 +242,32 @@ describe.skipIf(!client)("texts in the v1 API and its webhooks", () => {
       await asOwner(tx);
       await tx.delete(contacts).where(eq(contacts.id, conversation.contactId!));
       expect(await maple.get(team)).toMatchObject({ contact_id: null, contact_phone: null, receptionist_id: conversation.receptionistId });
+    });
+  });
+
+  it("keeps the AI traces of text replies, which hold the texts, from a key without texts:read", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seed(tx, []);
+      const customer = torontoNumber();
+      await maple.text(customer, "Can I book a cleaning?");
+      const conversation = await maple.conversationOf(customer);
+      await asOwner(tx);
+      const [chat] = await tx.insert(conversations).values({ businessId: maple.businessId, channel: "web_chat" }).returning({ id: conversations.id });
+      const expiresAt = new Date(Date.now() + 86_400_000);
+      const [textTrace] = await tx.insert(aiTraces).values({ businessId: maple.businessId, kind: "chat_reply", channel: "sms", conversationId: conversation.id, input: "Customer: Can I book a cleaning?", output: "Yes, which day suits you?", expiresAt }).returning({ id: aiTraces.id });
+      const [chatTrace] = await tx.insert(aiTraces).values({ businessId: maple.businessId, kind: "chat_reply", channel: "web_chat", conversationId: chat!.id, input: "Visitor: hi", output: "Hello!", expiresAt }).returning({ id: aiTraces.id });
+
+      await asWorker(tx);
+      const db = tx as unknown as Database;
+      const ids = async (includeTexts: boolean) => (await listAiTracesForApi({ db }, maple.caller, { includeTexts })).data.map((trace) => trace.id);
+      expect(await ids(false)).toEqual([chatTrace!.id]);
+      expect((await ids(true)).sort()).toEqual([chatTrace!.id, textTrace!.id].sort());
+      expect(await listAiTracesForApi({ db }, maple.caller, { conversationId: conversation.id, includeTexts: false })).toMatchObject({ data: [] });
+      expect(await getAiTraceForApi({ db }, maple.caller, textTrace!.id, { includeTexts: true })).toMatchObject({ id: textTrace!.id, channel: "sms", input: "Customer: Can I book a cleaning?" });
+      expect(await getAiTraceForApi({ db }, maple.caller, chatTrace!.id, { includeTexts: false })).toMatchObject({ id: chatTrace!.id });
+      const refused = await tx.transaction(async (inner) => { await getAiTraceForApi({ db: inner as unknown as Database }, maple.caller, textTrace!.id, { includeTexts: false }); }).then(() => null, (thrown: unknown) => thrown);
+      expect(refused).toBeInstanceOf(PublicApiError);
+      expect(refused).toMatchObject({ status: 404, code: "not_found" });
     });
   });
 });

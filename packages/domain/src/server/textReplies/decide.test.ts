@@ -11,7 +11,7 @@ const answerable = (): TextReplyDecisionInput => ({
   enabled: true,
   mode: "always",
   receptionistAnswers: true,
-  text: { body: "Are you open Saturday?", createdAt: secondsAgo(10), hasMedia: false, pictures: 0 },
+  text: { body: "Are you open Saturday?", createdAt: secondsAgo(10), hasMedia: false, pictures: 0, wordsSinceReply: true },
   newerText: false,
   automationState: "ai_active",
   texterPhone: "+14165550134",
@@ -44,8 +44,8 @@ describe("decideTextReply", () => {
     ["the text comes from a toll-free number", (input) => ({ ...input, texterPhone: "+18445550123" }), "texter_number", "today"],
     ["the text comes from one of the deployment's own numbers", (input) => ({ ...input, texterIsOwnNumber: true }), "texter_number", "today"],
     ["the customer opted out or was blocked since the text", (input) => ({ ...input, reachable: false }), "unreachable", "today"],
-    ["the text is a picture without words", (input) => ({ ...input, text: { ...input.text, body: " ", hasMedia: true, pictures: 1 } }), "media_only", "today"],
-    ["the text is only a file the receptionist can't open, even where it reads pictures", (input) => ({ ...input, picturesEnabled: true, text: { ...input.text, body: "", hasMedia: true, pictures: 0 } }), "media_only", "today"],
+    ["the text is a picture without words", (input) => ({ ...input, text: { ...input.text, body: " ", hasMedia: true, pictures: 1, wordsSinceReply: false } }), "media_only", "today"],
+    ["the text is only a file the receptionist can't open, even where it reads pictures", (input) => ({ ...input, picturesEnabled: true, text: { ...input.text, body: "", hasMedia: true, pictures: 0, wordsSinceReply: false } }), "media_only", "today"],
     ["20 answers in the conversation this hour", (input) => ({ ...input, answered: { ...input.answered, conversationHour: 20 } }), "cap_conversation_hour", "cap"],
     ["50 answers in the conversation today", (input) => ({ ...input, answered: { ...input.answered, conversationDay: 50 } }), "cap_conversation_day", "cap"],
     ["300 answers for the business today", (input) => ({ ...input, answered: { ...input.answered, businessDay: 300 } }), "cap_business_day", "cap"],
@@ -59,7 +59,11 @@ describe("decideTextReply", () => {
   });
 
   it("answers a picture without words where the receptionist reads pictures", () => {
-    expect(decideTextReply({ ...answerable(), picturesEnabled: true, text: { ...answerable().text, body: " ", hasMedia: true, pictures: 2 } }, now)).toEqual({ answer: true });
+    expect(decideTextReply({ ...answerable(), picturesEnabled: true, text: { ...answerable().text, body: " ", hasMedia: true, pictures: 2, wordsSinceReply: false } }, now)).toEqual({ answer: true });
+  });
+
+  it("answers a picture without words when the customer's texts since the last reply have words, as a question and then a picture of it", () => {
+    expect(decideTextReply({ ...answerable(), text: { ...answerable().text, body: "", hasMedia: true, pictures: 1, wordsSinceReply: true } }, now)).toEqual({ answer: true });
   });
 
   it("still answers a picture with words, and right up to the caps", () => {
