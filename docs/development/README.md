@@ -242,6 +242,7 @@ Parallel queries are fine on the pool, outside a transaction, since each gets it
 
 - Keep each test's rows in one transaction that rolls back, with the `rollbackTest` helper the integration test files define, so tests running in parallel don't see each other's data.
 - `billingCatalog.integration.test.ts` commits catalog rows and deletes them afterwards. A rollback test that reads `billing_plans` or `billing_prices` takes `pg_advisory_xact_lock(hashtext('lobbystack.billing_catalog'))` first, as the billing catalog and code tests do since fork PR #67.
+- A test that commits billing rows for real, as the public API's pack test does with `pack_api_test`, holds `pg_advisory_lock_shared(hashtext('lobbystack.billing_catalog'))` on a connection of its own from before its insert until after its delete, so the catalog tests, which apply under that lock, never see its rows. A rollback test that adds usage or reads the plans while `billingStorage.integration.test.ts` may be changing the billing tables' columns, as the call blocking tests do, takes `pg_advisory_xact_lock_shared(hashtext('lobbystack.billing_catalog'))` first in its transaction, so it waits for that change instead of deadlocking with it.
 
 ## Develop on Windows
 
