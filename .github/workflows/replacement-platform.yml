@@ -118,6 +118,7 @@ jobs:
         run: pnpm replacement:auth
       - run: pnpm replacement:email-send
       - run: pnpm replacement:sms-consent
+      - run: pnpm replacement:text-replies
       - run: pnpm replacement:feedback
       - run: pnpm replacement:appointment-audits
       - run: pnpm replacement:unit-economics

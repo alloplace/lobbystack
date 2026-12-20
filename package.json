@@ -94,6 +94,7 @@
     "replacement:auth": "tsx --tsconfig tsconfig.base.json scripts/replacement-auth-check.ts",
     "replacement:email-send": "tsx --tsconfig tsconfig.base.json scripts/replacement-email-send-check.ts",
     "replacement:sms-consent": "tsx --tsconfig tsconfig.base.json scripts/replacement-sms-consent-check.ts",
+    "replacement:text-replies": "tsx --tsconfig tsconfig.base.json scripts/replacement-text-replies-check.ts",
     "replacement:feedback": "tsx --tsconfig tsconfig.base.json scripts/replacement-feedback-check.ts",
     "replacement:appointment-audits": "tsx --tsconfig tsconfig.base.json scripts/replacement-appointment-audit-check.ts",
     "replacement:unit-economics": "tsx --tsconfig tsconfig.base.json scripts/replacement-unit-economics-check.ts",

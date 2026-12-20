@@ -84,6 +84,27 @@ The summary gives each scenario's passes, then for all the replies: how many got
 
 The checks look for words, so a FAIL is a conversation to read, not proof of a bug: a reply can name the day as "tomorrow", or say the time in a way the check doesn't know.
 
+## Check the whole path on a database
+
+`pnpm replacement:text-replies`, since fork PR #360, runs the reply job end to end on a migrated, seeded database, with a scripted model in place of the real one. The webhook's step saves each text and queues the `sms.answer` job as on a deployment, and the worker's handler runs the job with the real reply writer, its tools and its cleaner. The replacement platform workflow runs it on each push and pull request, after `pnpm replacement:sms-consent`, and it's the certification of `sms.ai_replies` in the parity manifest (`docs/validation/replacement-parity.json`). It checks what [the design](../roadmap/sms-ai-replies-design.md#test-it) asks:
+
+- With the deployment's switch off, a text takes today's path: the team's alert and no reply job.
+- A text gets one reply, with the business's AI label, queued to be sent. The job delivered twice answers once, without running the model again.
+- A STOP in the seconds before the job keeps it quiet without running the model, and a STOP never queues a reply job.
+- A plain "please stop texting me" opts the texter out, with one confirmation and no reply.
+- A contact the team blocked gets nothing: a text queued before the block stays quiet, and a text after it queues no job.
+- A team member's text takes the conversation over, so the next text goes to the team with its alert, and **Resume AI** hands it back at once.
+- A conversation answered 20 times in the last hour waits for the team, which hears why.
+- Another business's texts are untouched: a STOP to one business doesn't stop another's texts, and a job that names another business's text does nothing.
+
+Run it against a database migrated and seeded as the workflow does it (`pnpm db:migrate`, then `pnpm db:seed`):
+
+```bash
+pnpm replacement:text-replies
+```
+
+It makes two businesses of its own and deletes them when it's done; the audit rows of its blocks stay, as any business's do.
+
 ## Add a conversation
 
 Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names where it books (`calendly`, `calcom` or `calendar`, the clinic's own), the service, the time and, for a scheduler, the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. `textConsent` sets the customer's answer on file as the conversation starts, and `textPreference` the answer the receptionist should save, with the reply to the one text marked `answersTexts`. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package. A listing scenario gives its `listing`'s location, and the paused or archived listing the customer came from in `inactive`, with the `textCode` its texts hold: its receptionist, `EVAL_LISTING` for the listing's own, its code in upper case and whether it's a sign's or an MLS® number.

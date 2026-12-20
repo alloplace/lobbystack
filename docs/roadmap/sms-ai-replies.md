@@ -244,6 +244,8 @@ The verification after phase 2, fork PR #359, fixes what an independent review o
 - **A request for a person, with replies off:** a text from the team answers a customer waiting for a person also while replies are off, so **Wants a person** clears and the conversation can come back to the receptionist once replies are on again. Before, only **Resume AI** cleared it.
 - **Kept as is, a ruling:** a conversation the team got because a carrier filtered a reply, the loop guard stopped replying, or a reply failed after acting, comes back to the receptionist like any take-over: on **Resume AI**, or with a text after 12 hours in which nobody on the team wrote in it or took it over. Only a customer's own request for a person waits for the team however long it takes. A filtered reply or a loop may then get one more reply each 12 quiet hours, which the loop guard stops again; making those wait for the team too is a later choice for the maintainer.
 
+The design's certification, `pnpm replacement:text-replies` (fork PR #360), runs the reply job end to end on a migrated database with a scripted model, and the replacement platform workflow runs it after `pnpm replacement:sms-consent`. `sms.ai_replies` joins the parity manifest as a required capability, with it as its certification ([check the whole path on a database](../features/sms-replies-testing.md#check-the-whole-path-on-a-database)).
+
 ## Switch it on, once it's built
 
 Replies stop at the allowance on every plan, with no overage. Once phase 1 is merged and deployed, the operator:
