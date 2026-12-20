@@ -426,6 +426,8 @@ describe.skipIf(!client)("text consent a business sends through the API or MCP",
 
 describe.skipIf(!client)("who an appointment text says it's from", () => {
   const FOOTER = "Msg & data rates may apply. Reply STOP to opt out or HELP for help.";
+  /** The footer as a pattern: every character a regular expression gives a meaning to, escaped. */
+  const FOOTER_PATTERN = FOOTER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const TORONTO = { addressLine1: "1 Front St W", city: "Toronto", region: "ON", postalCode: "M5J 2X5", countryCode: "CA" };
   /** The bodies of the appointment's confirmation, reminder and, once cancelled, cancellation text. */
   const bodies = async (business: Awaited<ReturnType<typeof seed>>) => {
@@ -442,7 +444,7 @@ describe.skipIf(!client)("who an appointment text says it's from", () => {
     await rollbackTest(async (tx) => {
       const business = await seed(tx, { selfHosted: false });
       await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, published: false, ...TORONTO, publicEmail: "hello@javor.example" });
-      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. 1 Front St W, Toronto, ON M5J 2X5, \\(416\\) 555-${business.ownNumber!.slice(-4)}\\. ${FOOTER.replace(/[.&]/g, "\\$&")}$`));
+      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. 1 Front St W, Toronto, ON M5J 2X5, \\(416\\) 555-${business.ownNumber!.slice(-4)}\\. ${FOOTER_PATTERN}$`));
     });
   });
 
@@ -462,9 +464,9 @@ describe.skipIf(!client)("who an appointment text says it's from", () => {
     await rollbackTest(async (tx) => {
       const business = await seed(tx, { selfHosted: false, ownNumber: false });
       const [confirmation, reminder, cancellation] = await bodies(business);
-      expect(confirmation).toMatch(new RegExp(`^Javor: your Cut appointment is confirmed for [^.]+\\. ${FOOTER.replace(/[.&]/g, "\\$&")}$`));
-      expect(reminder).toMatch(new RegExp(`^Reminder from Javor: your Cut appointment is scheduled for [^.]+\\. ${FOOTER.replace(/[.&]/g, "\\$&")}$`));
-      expect(cancellation).toMatch(new RegExp(`^Javor: your Cut appointment on [^.]+ is cancelled\\. ${FOOTER.replace(/[.&]/g, "\\$&")}$`));
+      expect(confirmation).toMatch(new RegExp(`^Javor: your Cut appointment is confirmed for [^.]+\\. ${FOOTER_PATTERN}$`));
+      expect(reminder).toMatch(new RegExp(`^Reminder from Javor: your Cut appointment is scheduled for [^.]+\\. ${FOOTER_PATTERN}$`));
+      expect(cancellation).toMatch(new RegExp(`^Javor: your Cut appointment on [^.]+ is cancelled\\. ${FOOTER_PATTERN}$`));
     });
   });
 });
