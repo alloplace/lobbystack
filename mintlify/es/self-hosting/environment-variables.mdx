@@ -88,6 +88,7 @@ La recepcionista responde a los SMS solo si usted define esta variable, y solo e
 | Variable | Función |
 | --- | --- |
 | `AI_TEXT_REPLIES_ENABLED` | Defínala como `true` en el servicio de administración y en el worker para que cada negocio pueda activar **Responder a los SMS** en **Ajustes de IA**. Desactivada de forma predeterminada: cada SMS va al equipo como antes. El worker escribe las respuestas con el modelo `AI_CHAT_*`, así que necesita `AI_CHAT_API_KEY` u `OPENAI_API_KEY`: sin una de ellas, cada SMS va al equipo. Vuelva a ponerla en `false` para detener todas las respuestas. Se conserva el ajuste de cada negocio. |
+| `AI_TEXT_REPLIES_PER_DAY` | Opcional, en el worker. El máximo de respuestas que la recepcionista envía por día en toda la implementación, sumando todos los negocios: `2000` si no se define, un número entero de 1 a 1.000.000. Cuando las respuestas de las últimas 24 horas lo alcanzan, los nuevos SMS van al equipo, cada negocio afectado recibe **Text replies paused for now** una vez al día y el worker registra `text_reply.quiet` como advertencia con el motivo `cap_deployment_day`. Algunas respuestas escritas en el mismo momento pueden superarlo por poco. |
 
 ## Redis y almacenamiento de archivos
 

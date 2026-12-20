@@ -51,10 +51,13 @@ export async function POST(request: Request) {
     const businessId = resolved.rows[0]?.business_id ?? byMessageId?.rows[0]?.business_id ?? byNotificationId?.rows[0]?.business_id ?? byOperatorDeliveryId?.rows[0]?.business_id;
     if (!businessId) return NextResponse.json({ ok: true });
     const workerContext = createWorkerDomainContext();
-    if (messageId && /^[0-9a-f-]{36}$/i.test(messageId)) await updateSmsDeliveryStatus(workerContext, { businessId, providerMessageId, providerStatus: body.MessageStatus, messageId });
+    // Twilio's error for a text it couldn't deliver, such as 30007 for one a carrier filtered.
+    const providerErrorCode = body.ErrorCode?.trim() || undefined;
+    const errorCode = providerErrorCode ? { providerErrorCode } : {};
+    if (messageId && /^[0-9a-f-]{36}$/i.test(messageId)) await updateSmsDeliveryStatus(workerContext, { businessId, providerMessageId, providerStatus: body.MessageStatus, ...errorCode, messageId });
     else if (notificationId && /^[0-9a-f-]{36}$/i.test(notificationId)) await updateNotificationDeliveryStatus(workerContext, { businessId, notificationId, providerMessageId, providerStatus: body.MessageStatus, ...(providerPrice !== undefined ? { providerPrice } : {}), ...(providerPriceUnit ? { providerPriceUnit } : {}), ...(providerCostUsd !== undefined ? { providerCostUsd } : {}), ...(body.NumSegments !== undefined ? { providerNumSegments: body.NumSegments } : {}) });
     else if (operatorDeliveryId && /^[0-9a-f-]{36}$/i.test(operatorDeliveryId)) await updateOperatorNotificationDeliveryStatus(workerContext, { businessId, deliveryId: operatorDeliveryId, providerMessageId, providerStatus: body.MessageStatus, ...(providerPrice !== undefined ? { providerPrice } : {}), ...(providerPriceUnit ? { providerPriceUnit } : {}), ...(providerCostUsd !== undefined ? { providerCostUsd } : {}), ...(body.NumSegments !== undefined ? { providerNumSegments: body.NumSegments } : {}) });
-    else await updateSmsDeliveryStatus(workerContext, { businessId, providerMessageId, providerStatus: body.MessageStatus });
+    else await updateSmsDeliveryStatus(workerContext, { businessId, providerMessageId, providerStatus: body.MessageStatus, ...errorCode });
     return NextResponse.json({ ok: true });
   } catch (error) {
     // Twilio tries a status callback again only when it can't connect, unless its URL asks for more (docs/features/sms.md).

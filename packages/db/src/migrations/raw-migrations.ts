@@ -191,6 +191,7 @@ export const SCHEMA_MIGRATIONS = [
   "0187_ai_text_reply_allowances.sql",
   "0188_text_reply_runs_reply_index.sql",
   "0189_text_reply_receptionists.sql",
+  "0190_text_reply_deployment_count.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

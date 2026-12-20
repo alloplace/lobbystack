@@ -88,6 +88,7 @@ The receptionist answers texts only where you set this, and only on Canadian loc
 | Variable | Purpose |
 | --- | --- |
 | `AI_TEXT_REPLIES_ENABLED` | Set to `true` on admin and worker to let each business turn on **Answer texts** in **AI settings**. Off by default, and every text goes to the team as before. The worker writes replies with the `AI_CHAT_*` model, so it needs `AI_CHAT_API_KEY` or `OPENAI_API_KEY`: without one, every text goes to the team. Set it back to `false` to stop all replies. Each business's setting is kept. |
+| `AI_TEXT_REPLIES_PER_DAY` | Optional, on the worker. The most replies the receptionist sends in a day across the whole deployment, every business together: `2000` unless set, a whole number from 1 to 1,000,000. Once the last 24 hours' replies reach it, new texts go to the team, each business it stops gets **Text replies paused for now** once a day, and the worker logs `text_reply.quiet` as a warning with the reason `cap_deployment_day`. A few replies written at the same moment can pass it by a few. |
 
 ## Redis and file storage
 

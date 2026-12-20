@@ -1669,7 +1669,7 @@
       },
       "aiReplyFailed": {
         "title": "Réponse IA à un SMS échouée",
-        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée. Vous recevez aussi l'alerte du nouveau SMS."
+        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation."
       },
       "widgetChat": {
         "title": "Nouveau message sur le clavardage du site",

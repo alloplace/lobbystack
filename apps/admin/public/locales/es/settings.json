@@ -1669,7 +1669,7 @@
       },
       "aiReplyFailed": {
         "title": "Falló una respuesta de IA a un SMS",
-        "description": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto de un cliente, y no se envía ninguna. También recibe la alerta del nuevo mensaje."
+        "description": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto de un cliente, y no se envía ninguna; también recibe la alerta del nuevo mensaje. Y cuando un operador móvil filtra una de sus respuestas: el cliente no la recibe, y su equipo se queda con la conversación."
       },
       "widgetChat": {
         "title": "Nuevo mensaje del chat del sitio web",

@@ -70,7 +70,8 @@
       "noSender": "Su negocio no tiene ningún número que pueda enviar SMS.",
       "rejected": "Este número no puede recibir SMS.",
       "regionBlocked": "El número de su negocio no tiene permiso para enviar SMS a este país.",
-      "unsent": "No se pudo enviar el SMS."
+      "unsent": "No se pudo enviar el SMS.",
+      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto."
     },
     "archive": {
       "action": "Archivar",

@@ -26,3 +26,22 @@ describe("the switch for answering texts", () => {
     expect(read("docs/deployment/guide/appendix-a-variables.md")).toMatch(/^\| `AI_TEXT_REPLIES_ENABLED` \| The admin and the worker, the same \|/m);
   });
 });
+
+// The deployment's cap on replies a day, AI_TEXT_REPLIES_PER_DAY, which only
+// the worker reads: empty for the default, 2,000, and kept as the operator
+// sets it.
+describe("the deployment's cap on replies a day", () => {
+  it("is empty in the env file and Docker Compose, and kept by the Railway template, on the worker", () => {
+    expect(read(".env.example")).toMatch(/^AI_TEXT_REPLIES_PER_DAY=$/m);
+    const template = read(".railway/template.ts");
+    expect(template.match(/AI_TEXT_REPLIES_PER_DAY: preserve\(\)/g)).toHaveLength(1);
+    expect(template.indexOf("AI_TEXT_REPLIES_PER_DAY: preserve()")).toBeGreaterThan(template.indexOf('AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}"'));
+    const compose = read("docker-compose.yml");
+    expect(compose.match(/AI_TEXT_REPLIES_PER_DAY: \$\{AI_TEXT_REPLIES_PER_DAY:-\}/g)).toHaveLength(1);
+    expect(compose.indexOf("AI_TEXT_REPLIES_PER_DAY:")).toBeGreaterThan(compose.indexOf("\n  worker:"));
+  });
+
+  it("is documented with the other variables", () => {
+    expect(read("docs/deployment/guide/appendix-a-variables.md")).toMatch(/^\| `AI_TEXT_REPLIES_PER_DAY` \| The worker \|/m);
+  });
+});

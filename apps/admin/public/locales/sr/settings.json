@@ -1669,7 +1669,7 @@
       },
       "aiReplyFailed": {
         "title": "AI odgovor na SMS nije uspeo",
-        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat. Dobijate i upozorenje o novoj poruci."
+        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neki od njegovih odgovora: klijent ga ne dobije, a razgovor preuzima Vaš tim."
       },
       "widgetChat": {
         "title": "Nova poruka u ćaskanju na sajtu",

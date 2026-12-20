@@ -33,7 +33,7 @@ export async function GET(request: Request) {
         const smsReach = conversation && conversation.channel !== "web_chat" ? await loadSmsReachInTransaction(tx, { businessId, conversationId }) : null;
         const translation = await loadThreadTranslationStateInTransaction(tx, { businessId, messages: thread });
         return {
-          messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
+          messages: thread.map(({ providerStatus, contentExpiresAt: _expiresAt, ...message }) => ({ ...message, failureReason: message.status === "failed" || message.status === "undelivered" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
           textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId, conversationId }),

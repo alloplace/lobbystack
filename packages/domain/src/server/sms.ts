@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { contacts, conversationSessions, conversations, enqueueOutbox, messages, providerEvents, smsConsentEvents, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
-import { brandLinks, contactEmailFor, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, type SmsFailure, type SmsHoldReason } from "@lobbystack/shared";
+import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, type SmsFailure, type SmsHoldReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "./branding";
 import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
@@ -11,6 +11,7 @@ import { queueMessageTranslationInTransaction } from "./conversationTranslations
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { businessSmsNumber } from "./smsSender";
+import { textReplyFilteredInTransaction } from "./textReplies/filtered";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
 import { settleTextReplyMessageInTransaction } from "./textReplies/usage";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
@@ -403,9 +404,16 @@ export async function markSmsFailed(context: DomainContext, input: { businessId:
   });
 }
 
+/**
+ * Saves what Twilio's status callback says of a text the business sent: its
+ * status, and for one Twilio couldn't deliver, the error it gave
+ * (providerErrorCode). A reply of the receptionist's that a carrier filtered
+ * goes to the team (textReplies/filtered.ts). False when the business has no
+ * such text, or the status would take it back.
+ */
 export async function updateSmsDeliveryStatus(
   context: DomainContext,
-  input: { businessId: string; providerMessageId: string; providerStatus: string; messageId?: string },
+  input: { businessId: string; providerMessageId: string; providerStatus: string; providerErrorCode?: string; messageId?: string },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const current = (await tx.select({ id: messages.id, status: messages.status, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
@@ -421,10 +429,11 @@ export async function updateSmsDeliveryStatus(
       return false;
     }
 
+    const providerStatus = deliveryProviderStatus(input.providerStatus, input.providerErrorCode);
     await tx.update(messages).set({
       providerMessageId: input.providerMessageId,
       status: nextStatus,
-      providerStatus: normalizeTwilioMessageStatus(input.providerStatus),
+      providerStatus,
       revision: sql`${messages.revision} + 1`,
       updatedAt: new Date(),
     }).where(and(eq(messages.id, current.id), eq(messages.businessId, input.businessId)));
@@ -447,6 +456,7 @@ export async function updateSmsDeliveryStatus(
       });
     }
     if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id });
+    if (current.aiGenerated && smsFailureReason(providerStatus) === "filtered") await textReplyFilteredInTransaction(tx, { businessId: input.businessId, conversationId: current.conversationId, replyMessageId: current.id });
     // Twilio sends no failed text, so a reply of the receptionist's it failed gives back its segments.
     if (nextStatus === "failed" && current.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: current.id, segments: 0 });
     return true;

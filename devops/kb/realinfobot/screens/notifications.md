@@ -6,7 +6,7 @@ Choose which events send you an alert by email or text message and, for owners a
 - Who can use it: Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.
 - Address: https://ca.realinfobot.com/settings/notifications
 
-Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, text reply alert, AI text reply failed, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
+Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, text reply alert, AI text reply failed, carrier filtered reply, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
 
 ## What the Notifications screen is for
 
@@ -55,7 +55,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way.
 - **Customer SMS notification failed**: When an appointment confirmation or reminder text to a customer fails or isn't delivered.
 - **Calendar sync issue**: When an appointment can't sync to the calendar and needs attention.
 - **Live call transfer failed**: When the receptionist tried to transfer a caller to a person, but the transfer didn't complete.
-- **AI text reply failed**: Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent. You get the new text's alert too, so the text gets an answer from your team.
+- **AI text reply failed**: Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too, so the text gets an answer from your team. Also when a mobile carrier filters one of the receptionist's replies, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too.
 - **Webhook endpoint turned off**: When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day.
 - **Info package emails paused or at their limit**: Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**.
 

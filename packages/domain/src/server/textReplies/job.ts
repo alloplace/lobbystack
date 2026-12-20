@@ -11,6 +11,7 @@ import { isSharedSmsSender, businessSmsNumber } from "../smsSender";
 import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { isFirstTextReply, textReplyHistory, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { handToTeamInTransaction } from "./handOff";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction } from "./usage";
@@ -33,8 +34,8 @@ export type TextReplyWork = {
   /** The conversation's receptionist, which answers it (decision 15). */
   receptionistId: string | null;
   texterPhone: string | null;
-  /** What decideTextReply reads, but the deployment's switch and model, which the worker adds. */
-  decision: Omit<TextReplyDecisionInput, "enabled" | "modelConfigured">;
+  /** What decideTextReply reads, but the deployment's switch, cap and model, which the worker adds. */
+  decision: Omit<TextReplyDecisionInput, "enabled" | "deploymentDayCap" | "modelConfigured">;
   /** The texts the receptionist reads, oldest first, ending with this one. */
   history: TextHistoryMessage[];
   /** Whether the reply starts the conversation and says it's an AI (decision 7). */
@@ -110,7 +111,12 @@ async function isDeploymentNumber(tx: DatabaseTransaction, phone: string | null)
   return Boolean(result.rows[0]?.business_id);
 }
 
-/** The receptionist's answers in the last hour and day in the conversation, and in the last day across the business. */
+/**
+ * The receptionist's answers in the last hour and day in the conversation, in
+ * the last day across the business, and in the last day across the whole
+ * deployment, which only app.text_replies_answered_since can count (migration
+ * 0190): row-level security keeps every other business's runs from this one.
+ */
 async function answeredCounts(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; now: Date }): Promise<TextReplyDecisionInput["answered"]> {
   const hourAgo = new Date(input.now.getTime() - 60 * 60_000);
   const dayAgo = new Date(input.now.getTime() - 24 * 60 * 60_000);
@@ -119,7 +125,8 @@ async function answeredCounts(tx: DatabaseTransaction, input: { businessId: stri
     conversationDay: sql<number>`count(*) filter (where ${textReplyRuns.conversationId} = ${input.conversationId})`.mapWith(Number),
     businessDay: sql<number>`count(*)`.mapWith(Number),
   }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.outcome, "answered"), gt(textReplyRuns.createdAt, dayAgo)));
-  return { conversationHour: counts?.conversationHour ?? 0, conversationDay: counts?.conversationDay ?? 0, businessDay: counts?.businessDay ?? 0 };
+  const deployment = await tx.execute<{ answered: number }>(sql`select app.text_replies_answered_since(${dayAgo.toISOString()}::timestamptz) as answered`);
+  return { conversationHour: counts?.conversationHour ?? 0, conversationDay: counts?.conversationDay ?? 0, businessDay: counts?.businessDay ?? 0, deploymentDay: Number(deployment.rows[0]?.answered ?? 0) };
 }
 
 type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
@@ -168,13 +175,17 @@ const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
 
 /**
  * The team's alert for a text the receptionist didn't answer: today's, the
- * cap's once a conversation a day, the loop guard's once, or with the
- * allowance used up today's beside one a day for the business that says why.
+ * cap's once a conversation a day, the loop guard's once, or, with the
+ * allowance used up or the deployment's cap reached, today's beside one a day
+ * for the business that says replies are paused.
  */
 async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date }): Promise<void> {
-  if (input.alert === "today" || input.alert === "allowance") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+  if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
   if (input.alert === "allowance") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${alertDay(input.now)}`, subject: "Text replies paused for the business", body: "The receptionist has used all the replies to texts that the business's plan or pack includes, so new texts wait for the team until more are included: next month, or with another plan or pack. Open the inbox to reply." });
+  }
+  if (input.alert === "deployment") {
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${alertDay(input.now)}`, subject: "Text replies paused for now", body: "The receptionist can't answer texts right now, so new texts wait for the team until it can again. Open the inbox to reply." });
   }
   if (input.alert === "cap") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${alertDay(input.now)}`, subject: "Text replies paused in a conversation", body: CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply." });
@@ -182,20 +193,6 @@ async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunK
   if (input.alert === "loop") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:loop:${input.conversationId}:${input.now.getTime()}`, subject: "Text replies stopped in a conversation", body: "The texts in one conversation look like another automated system answering, so the receptionist stopped replying and the team has the conversation. Open the inbox to read it, and reply if it's a person." });
   }
-}
-
-/** Hands a text conversation to the team: the receptionist stops answering, and Messages shows it as the team's. */
-async function handToTeamInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; now: Date; requested: boolean }): Promise<void> {
-  await tx.update(conversations).set({ automationState: "human_handoff", automationPausedAt: input.now, automationPausedByUserId: null, teamRequestedAt: input.requested ? input.now : null, updatedAt: input.now })
-    .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
-  await enqueueOutbox(tx, {
-    topic: "realtime.publish",
-    businessId: input.businessId,
-    aggregateType: "conversation",
-    aggregateId: input.conversationId,
-    dedupeKey: `conversation:${input.conversationId}:automation:human_handoff:${input.now.getTime()}`,
-    payload: { type: "conversation.updated", entityId: input.conversationId },
-  });
 }
 
 /**

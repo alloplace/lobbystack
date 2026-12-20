@@ -50,6 +50,8 @@ export const textReplyRuns = pgTable(
     index("text_reply_runs_business_answered_idx").on(table.businessId, table.createdAt).where(sql`${table.outcome} = 'answered'`),
     // A sent reply's usage settles through its run (migration 0188).
     index("text_reply_runs_reply_message_idx").on(table.replyMessageId).where(sql`${table.replyMessageId} is not null`),
+    // The deployment's daily cap counts every business's answers (migration 0190).
+    index("text_reply_runs_answered_created_idx").on(table.createdAt).where(sql`${table.outcome} = 'answered'`),
   ],
 );
 
