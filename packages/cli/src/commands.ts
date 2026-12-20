@@ -436,6 +436,16 @@ const publicProfileAddress = (path: string): Command => {
   };
 };
 
+/** Answer texts in a sentence or two: who answers the business's texts, and what keeps the receptionist from them. */
+function textRepliesText(data: Row): string {
+  const on = data.mode === "always";
+  const lines = [on ? "The receptionist answers texts from Canadian phones (mode always)." : "The team answers every text (mode off)."];
+  if (on && data.canadian_number === false) lines.push("It stays quiet until the business texts from a Canadian local number of its own.");
+  const kept = typeof data.kept_with_team === "number" ? data.kept_with_team : 0;
+  if (kept > 0) lines.push(`${kept} text ${kept === 1 ? "conversation" : "conversations"} the team answered in the last 12 hours ${kept === 1 ? "stays" : "stay"} with it until someone selects Resume AI in Messages.`);
+  return lines.join("\n");
+}
+
 export const groups: Record<string, Group> = Object.fromEntries([
   group("business", "Create, list and pick businesses, and change their details.", {
     list: { operation: "listBusinesses", columns: columns("id", "name", "timezone", "onboarding_stage", "created_at") },
@@ -469,6 +479,10 @@ export const groups: Record<string, Group> = Object.fromEntries([
     hours: receptionistHoursGet,
     "set-hours": receptionistHoursSet,
     "remove-hours": receptionistHoursRemove,
+  }),
+  group("text-replies", "Whether the receptionist answers the texts people send the business's number, where the deployment answers texts.", {
+    get: { operation: "getTextReplySettings", show: textRepliesText },
+    set: { operation: "updateTextReplySettings", show: textRepliesText },
   }),
   group("qr-links", "QR short links for printed signs, to a receptionist's page or a web address on another website.", {
     list: { operation: "listQrLinks", columns: columns("id", "label", "status", "receptionist_id", "external_url", "url", "scans_last_30_days") },

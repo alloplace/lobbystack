@@ -860,6 +860,7 @@ const notificationEventDescriptions = {
   customer_sms_failed: "A confirmation or reminder text to a customer failed or wasn't delivered.",
   calendar_sync: "An appointment couldn't sync to the connected calendar.",
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
+  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings).",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
   survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",

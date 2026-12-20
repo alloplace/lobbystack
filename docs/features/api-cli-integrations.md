@@ -6,8 +6,8 @@ Everything an owner does in the dashboard, a program can do through the v1 HTTP 
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| v1 API | `/api/v1/...` | 160 operations on `develop/locations` (154 on `develop/r3`, 99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
-| MCP server | `/api/mcp` | 23 tools for AI assistants over Streamable HTTP, with an API key or OAuth, on `develop/locations` (21 on `develop/r3`, 18 on `main`). |
+| v1 API | `/api/v1/...` | 162 operations on `develop/sms`, 160 on `develop/locations` (154 on `develop/r3`, 99 on `main`), all listed in one registry, `packages/shared/src/publicApi/operations.ts`, which also produces the OpenAPI file (`pnpm api:openapi`). |
+| MCP server | `/api/mcp` | 25 tools for AI assistants over Streamable HTTP, with an API key or OAuth, on `develop/sms`, 2 of them only where `AI_TEXT_REPLIES_ENABLED` is on; 23 on `develop/locations` (21 on `develop/r3`, 18 on `main`). |
 | CLI | `packages/cli`, the `lobbystack` command | Works only through the v1 API, never the database. Every v1 operation has a command. |
 | Webhooks | **Integrations > Webhooks**, or `POST /api/v1/webhooks` | Signed events (Standard Webhooks) for calls, appointments, messages and contacts, and on `develop/r3` and `develop/locations` for survey responses and info package emails, delivered by the worker. |
 
@@ -131,6 +131,21 @@ Windows that overlap, more than four on a day or a close before its open are a 4
 - **Manifests:** `hours` on each of `receptionists`, a list of `day`, `open` and `close`. `lobbystack onboard` replaces the whole week when the list differs from the week the receptionist has, in any order, and `hours: []` gives it the business's hours again. A new receptionist is added first and gets its hours in a second request, so a week LobbyStack refuses is reported, the receptionist stays added, and the next run tries again. `receptionist`, the default, has no `hours`: they go in `business`.
 - **Zapier and Make** have no step that sets a receptionist's hours.
 
+## Turn answering texts on or off
+
+Since fork PR #345, on `develop/sms`, the API reads and changes **Answer texts**, the switch on **AI settings** that has the receptionist answer the texts people send the business's number ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). Both operations answer 404 `not_found` while the deployment's `AI_TEXT_REPLIES_ENABLED` is off, as the dashboard's own route does.
+
+| Request | Scope | What it does |
+| --- | --- | --- |
+| `GET /text-reply-settings` | `business:read` | `{ "mode": "always", "canadian_number": true }`: `mode` is `off` while the team answers every text, and `canadian_number` says whether the business texts from a Canadian local number of its own, the only kind replies go out from. |
+| `PATCH /text-reply-settings` | `business:write` | Takes `{ "mode": "always" }` or `{ "mode": "off" }`, for every receptionist of the business, and nothing else. It answers like `GET`, with `kept_with_team`: when it turned the setting on, how many open text conversations a team member wrote in during the last 12 hours, which stay with the team until someone selects **Resume AI** in **Messages** or a text comes after 12 hours with nothing from the team; 0 for any other change. |
+
+Turning it on for a business without a Canadian local number of its own is a 409 `conflict`, as **AI settings** won't either. Turning it off, or keeping `always` after the number went, is never refused, and without the number the receptionist stays quiet. The same mode again changes nothing. A change writes the dashboard's `text_reply_settings.updated` to the audit log, with the key in its payload. The alert for a reply the receptionist couldn't send, `text_reply_failed`, is among a person's alerts in `GET` and `PATCH /notification-preferences`.
+
+- **CLI:** `lobbystack text-replies get` prints the setting, and `lobbystack text-replies set --mode always` or `--mode off` changes it and says how many conversations stay with the team.
+- **MCP:** `get_text_reply_settings` (`business:read`) and `update_text_reply_settings` (`business:write`), which the server lists only while `AI_TEXT_REPLIES_ENABLED` is on.
+- **Manifests, Zapier and Make** have no step for it.
+
 ## Know what the fork added
 
 | Pull request | Change |
@@ -162,6 +177,7 @@ Windows that overlap, more than four on a day or a close before its open are a 4
 | Fork PR #325, on `develop/locations` | External QR links, which open a page on another website ([public profile](public-profile-and-qr.md#point-a-code-at-another-website)): `POST /qr-links` takes `external_url` instead of `receptionist_id`, `PATCH /qr-links/{qr_link_id}` changes it, and every QR link gives `external_url`, `null` for a link to a receptionist's page, with `receptionist_id` `null` for an external link. A refused address is a 400 `invalid_request` with the dashboard's message. `lobbystack qr-links create --external-url <address>` and `qr-links update --external-url` send it, and `qr-links list` shows it. |
 | Fork PR #327, on `develop/locations` | A booking for a service that books in Cal.com or Calendly, which may need the person's email ([calendars](calendar-integrations.md#know-how-a-booking-goes)): `book_appointment` for AI assistants takes `contact_email`, and `POST /appointments` with `contact_id` and no `contact_email` books with the contact's saved email. Zapier's **Book Appointment** and Make's **Book an appointment** have no email field yet, so they book such a service only for a contact they choose that has a saved email ([API gaps](../reference/api-gaps.md#know-whats-still-missing)). |
 | Fork PR #312, on `develop/r3` and `develop/locations` | Info packages, off unless `PACKAGES_ENABLED` ([info packages](info-packages.md#the-api)). `GET /packages` lists a business's packages, `GET /packages/{package_id}` gives one with its email in each of its languages, its files and links and what keeps it from being switched on, `GET /package-emails` lists the Sent log, the requests that wait for the team included, with its filters, and `GET /package-emails/{email_id}` gives one email, all under a new scope, `packages:read`. `POST /packages/{package_id}/send` emails a package as the team does by hand, with the same checks and limits, under a second scope, `packages:write`; a refusal's reason is in its details' `code`. The **Create an API key** dialog offers both and preselects neither. A webhook event, `info_package.sent`, goes out once for each email the worker sends and never for a test, and a key needs `packages:read` to subscribe to it; the Zapier integration and the Make app don't offer it. `lobbystack packages list`, `get`, `send`, `emails` and `email` call them. Changing packages, their files and the sending settings stays in the dashboard, and the MCP server has no package tools. |
+| Fork PR #345, on `develop/sms` | Answering texts ([above](#turn-answering-texts-on-or-off)): `GET` and `PATCH /text-reply-settings`, a 404 while `AI_TEXT_REPLIES_ENABLED` is off, `lobbystack text-replies get` and `set`, `get_text_reply_settings` and `update_text_reply_settings` for AI assistants, and `text_reply_failed` among a person's alerts in `GET` and `PATCH /notification-preferences`. |
 
 ## Connect Zapier
 

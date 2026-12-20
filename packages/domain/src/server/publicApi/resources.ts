@@ -692,6 +692,7 @@ export const notificationEventKeys = {
   customer_sms_failed: "smsFailed",
   calendar_sync: "calendarSync",
   transfer_failed: "transferFailed",
+  text_reply_failed: "aiReplyFailed",
   website_chat: "widgetChat",
   website_live_chat: "liveChatRequest",
   survey_cohort: "surveyCohort", survey_burst: "surveyBurst",

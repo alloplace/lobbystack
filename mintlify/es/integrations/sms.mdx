@@ -55,6 +55,8 @@ Su equipo recibe la alerta **Nuevo mensaje de texto** una vez al día por cada c
 
 Las respuestas tienen su propia asignación, aparte de los SMS de alerta: ninguna en Free, 150 segmentos de SMS al mes en Starter y 500 en Pro. Cuando se agota, su equipo responde los nuevos SMS hasta que se reinicie. Ningún plan factura respuestas por encima de ella ([uso y límites](/es/billing/usage)).
 
+Sus propias herramientas también pueden consultar y cambiar **Responder a los SMS**: `GET` y `PATCH /text-reply-settings` en la API, `lobbystack text-replies` en la [línea de comandos](/es/api/cli#otros-comandos), y las [herramientas MCP](/es/ai/mcp#herramientas) `get_text_reply_settings` y `update_text_reply_settings`. Solo funcionan si `AI_TEXT_REPLIES_ENABLED` está activada y, como **Ajustes de IA**, no activan las respuestas sin un número local canadiense propio de su negocio.
+
 <Warning>
   Antes de activar las respuestas, revise el registro de cada número canadiense en la consola de Twilio, y añada a su política de privacidad una línea que diga que un proveedor de IA responde a los SMS.
 </Warning>

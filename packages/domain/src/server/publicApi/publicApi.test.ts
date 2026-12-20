@@ -252,7 +252,17 @@ describe("notification preferences", () => {
     expect(serializeNotificationPreferences({ ...preferences, smsConsent: true, canUseSms: false, smsUnavailableReason: "sender_missing" }).sms).toEqual({ available: false, unavailable_reason: "sender_missing" });
     // Each API name is one of the dashboard's events, and every event it shows has one.
     expect(Object.values(notificationEventKeys).every((key) => (operatorNotificationEventKeys as readonly string[]).includes(key))).toBe(true);
-    expect(new Set(Object.values(notificationEventKeys))).toEqual(new Set(["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "widgetChat", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled", "callTranscript"]));
+    expect(new Set(Object.values(notificationEventKeys))).toEqual(new Set(["voiceMessage", "pausedSms", "smsFailed", "calendarSync", "transferFailed", "widgetChat", "liveChatRequest", "surveyCohort", "surveyBurst", "webhookDisabled", "callTranscript", "aiReplyFailed"]));
+  });
+
+  it("names the alert for a reply the receptionist couldn't send to a text, with the person's own choice", () => {
+    expect(notificationEventKeys).toMatchObject({ text_reply_failed: "aiReplyFailed" });
+    expect(serializeNotificationPreferences(preferences).events.text_reply_failed).toEqual({ email: true, sms: false });
+    const chosen = serializeNotificationPreferences({ ...preferences, eventPreferences: { ...preferences.eventPreferences, aiReplyFailed: { email: false, sms: true } } });
+    expect(apiNotificationPreferencesSchema.parse(chosen)).toEqual(chosen);
+    expect(chosen.events.text_reply_failed).toEqual({ email: false, sms: true });
+    expect(apiNotificationPreferencesUpdateSchema.parse({ events: { text_reply_failed: { sms: false } } })).toEqual({ events: { text_reply_failed: { sms: false } } });
+    expect(apiNotificationPreferencesSchema.shape.events.shape.text_reply_failed.description).toContain("GET /text-reply-settings");
   });
 
   it("names the two alerts about a survey's responses, each with the person's own choice", () => {

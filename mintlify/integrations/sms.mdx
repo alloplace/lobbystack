@@ -55,6 +55,8 @@ Your team gets the **New text message** alert once a day for each conversation t
 
 Replies have an allowance of their own, apart from alert texts: none on Free, 150 SMS segments a month on Starter and 500 on Pro. Once it's used up, your team answers new texts until it resets. No plan bills replies past it ([usage and limits](/billing/usage)).
 
+Your own tools can read and change **Answer texts** too: `GET` and `PATCH /text-reply-settings` in the API, `lobbystack text-replies` on the [command line](/api/cli#other-commands), and the [MCP tools](/ai/mcp#tools) `get_text_reply_settings` and `update_text_reply_settings`. They work only where `AI_TEXT_REPLIES_ENABLED` is on and, like **AI settings**, won't turn replies on without a Canadian local number of your business's own.
+
 <Warning>
   Before you switch replies on, check each Canadian number's registration in Twilio's console, and add a line to your privacy policy saying that an AI provider answers texts.
 </Warning>
