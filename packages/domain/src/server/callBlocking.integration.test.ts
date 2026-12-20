@@ -25,6 +25,9 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
   try {
     await client!.db.transaction(async (tx) => {
+      // billingStorage's tests change the billing tables' columns under the catalog lock. Hold it, shared,
+      // before a test here reads the plans or adds usage, so it waits for that change instead of deadlocking with it.
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext('lobbystack.billing_catalog'))`);
       await run(tx);
       throw rollback;
     });
