@@ -23462,7 +23462,7 @@
                       "declined",
                       "opted_out"
                     ],
-                    "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                    "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                   },
                   "updated_at": {
                     "anyOf": [
@@ -23777,7 +23777,7 @@
                             "declined",
                             "opted_out"
                           ],
-                          "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                          "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                         },
                         "updated_at": {
                           "anyOf": [
@@ -40782,7 +40782,7 @@
                           "declined",
                           "opted_out"
                         ],
-                        "description": "subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."
+                        "description": "subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."
                       },
                       "updated_at": {
                         "anyOf": [

@@ -1133,7 +1133,7 @@ export const apiContactSchema = z.object({
     locked: z.boolean().describe(`true after ${CONTACT_PASSCODE_LOCK_ATTEMPTS} wrong PINs in a row, even across calls. A locked PIN works again only once a new one is set.`),
   }).nullable().describe("The contact's keypad PIN, which callers type to change appointments when verification_mode is passcode_required: whether there is one, never the PIN itself. null: the contact has no PIN."),
   sms_consent: z.object({
-    status: z.enum(smsConsentStatuses).describe("subscribed: agreed to appointment texts. declined: was asked and said no. opted_out: texted STOP."),
+    status: z.enum(smsConsentStatuses).describe("subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."),
     updated_at: nullableTimestamp.describe("When the answer was last recorded."),
   }).nullable().describe("The contact's answer about appointment texts. Only a subscribed contact gets the texts the business starts, such as reminders. null: never asked."),
   blocked_at: nullableTimestamp.describe("When the contact was blocked, from the dashboard or by the receptionist after an abusive call. Calls from a blocked contact are hung up at once, and it gets no texts, whatever sms_consent says. null: not blocked."),
