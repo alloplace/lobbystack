@@ -1,12 +1,12 @@
 import type { AiTraceStep, SmsConsentOnFile, TextCode } from "@lobbystack/domain";
-import { normalizeInterfaceLocale, type AiUsage } from "@lobbystack/shared";
+import { normalizeInterfaceLocale, type AiUsage, type InterfaceLocale } from "@lobbystack/shared";
 import type { LanguageModel, ModelMessage, StepResult, ToolSet } from "ai";
 
 import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } from "./agent";
 import { describeAgentFailure, EmptyReplyError, type AgentFailure } from "./failure";
 import type { InfoPackageHooks } from "./infoPackages";
 import { agentModelId, createAgentModel, describeAgentUsage } from "./model";
-import { toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
+import { textLanguage, toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
 import type { TextReplyHooks } from "./textTools";
 import type { AgentToolContext } from "./tools";
 import { KnownWebAddresses } from "./webAddresses";
@@ -184,6 +184,18 @@ function textPackageHooks(input: Pick<TextReplyWritingInput, "packageLinkUrl" | 
 }
 
 /**
+ * The AI label's language: the reply's, since the model answers in the
+ * customer's; else that of the customer's texts since the last reply; else
+ * the business's (docs/roadmap/sms-ai-replies-design.md, "In the job").
+ */
+function labelLocale(reply: string, history: ReadonlyArray<TextTurn>, businessLocale: string): InterfaceLocale {
+  let start = history.length;
+  while (start > 0 && history[start - 1]!.role === "user") start -= 1;
+  const customer = history.slice(start).map((turn) => turn.content).join("\n");
+  return textLanguage(reply) ?? textLanguage(customer) ?? normalizeInterfaceLocale(businessLocale) ?? "en";
+}
+
+/**
  * Runs the receptionist on a text conversation and returns what came of it.
  * The text tools only note what the customer asked for: an opt-out wins over
  * any reply, and a request for a person goes with the reply. The reply keeps
@@ -229,7 +241,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     if (optOut) return { ...common, outcome: { kind: "opt_out", language: optOut }, trace: { ...trace, steps } };
     const known = new KnownWebAddresses(input.context.snapshot);
     for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
-    const locale = normalizeInterfaceLocale(input.context.snapshot.defaultLocale) ?? "en";
+    const locale = labelLocale(result.text, input.history, input.context.snapshot.defaultLocale);
     const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}) });
     if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}), ...(textPreference ? { textPreference } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };

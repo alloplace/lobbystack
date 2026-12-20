@@ -113,6 +113,27 @@ const AI_LABELS: Record<InterfaceLocale, (name: string) => string> = {
   sr: (name) => `AI asistent firme ${name}: `,
 };
 
+// Common words that tell English, French and Spanish apart, for the AI
+// label's language. None is in two of the lists: French and Spanish share de,
+// la, le, les, en, que, se, si, un, son and mes, which tell nothing between
+// them, so neither list has them.
+const COMMON_WORDS: Record<"en" | "fr" | "es", ReadonlySet<string>> = {
+  en: new Set(["the", "and", "you", "your", "we", "our", "is", "are", "to", "for", "with", "of", "at", "can", "will", "this", "that", "it", "be", "have", "has", "please", "thanks", "thank", "hi", "hello", "yes", "what", "when", "how", "would", "like", "if", "or", "in", "my", "i", "an", "do", "does", "there", "here", "from", "by", "not", "all", "any", "so"]),
+  fr: new Set(["des", "du", "une", "et", "est", "vous", "votre", "vos", "nous", "notre", "nos", "pour", "avec", "à", "au", "aux", "ce", "cette", "ces", "qui", "pas", "sur", "merci", "bonjour", "oui", "je", "j", "il", "elle", "sont", "êtes", "avez", "pouvez", "ou", "dans", "mon", "ma", "l", "c", "n", "qu", "par", "plus", "ne", "sa"]),
+  es: new Set(["el", "los", "las", "y", "es", "está", "están", "estamos", "usted", "ustedes", "para", "con", "por", "gracias", "hola", "sí", "su", "sus", "una", "del", "al", "lo", "muy", "puede", "pueden", "podemos", "somos", "nuestro", "nuestra", "nuestros", "nuestras", "como", "cómo", "cuando", "cuándo", "qué", "dónde", "hay", "tiene", "tenemos", "buenos", "buenas", "favor", "pero", "también", "esta", "este"]),
+};
+
+/**
+ * The language a text is in, English, French or Spanish, by its common words:
+ * at least two of them, and more than twice as many as any other language's.
+ * Undefined when it has too few to tell or mixes them.
+ */
+export function textLanguage(text: string): "en" | "fr" | "es" | undefined {
+  const words = text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const counts = (Object.entries(COMMON_WORDS) as Array<["en" | "fr" | "es", ReadonlySet<string>]>).map(([language, common]) => ({ language, count: words.filter((word) => common.has(word)).length }));
+  return counts.find(({ language, count }) => count >= 2 && counts.every((other) => other.language === language || count > 2 * other.count))?.language;
+}
+
 /** Whether a reply's start already says it comes from an AI, in English, French, Spanish or Serbian. */
 function namesAi(text: string): boolean {
   const start = text.slice(0, 200);

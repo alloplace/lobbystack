@@ -2,7 +2,7 @@ import { estimateSmsSegments, SMS_OPT_OUT_FOOTER } from "@lobbystack/domain";
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
-import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, textCodeNote, toSmsText } from "./textReplies";
+import { TEXT_REMINDER_QUESTION, TEXT_REPLY_MAX_SEGMENTS, textAiRule, textCodeNote, textLanguage, toSmsText } from "./textReplies";
 import { KnownWebAddresses } from "./webAddresses";
 
 // What a reply to a text becomes before the reply job saves and sends it
@@ -125,6 +125,26 @@ describe("toSmsText with package links", () => {
     const sms = toSmsText("", { aiLabel: label("en"), links, maxSegments: 3 });
     expect(sms).toMatchObject({ text: `Maple Family Clinic's AI assistant:\n\n${links[0]!.packageName}: ${url("e")}`, labeled: true, links: 1 });
     expect(sms.segments).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("textLanguage", () => {
+  it("tells English, French and Spanish apart by their common words", () => {
+    expect(textLanguage("Yes, we're open Saturday from 9 to 1.")).toBe("en");
+    expect(textLanguage("Oui, nous sommes ouverts samedi de 9 h à 13 h.")).toBe("fr");
+    expect(textLanguage("Est-ce que vous êtes ouverts le samedi?")).toBe("fr");
+    expect(textLanguage("Sí, estamos abiertos el sábado de 9 a 13 h y puede reservar por teléfono.")).toBe("es");
+  });
+
+  it("reads Spanish as Spanish, not French, though they share words such as de, la and que", () => {
+    expect(textLanguage("Hola, ¿la clínica está abierta de 9 a 5?")).toBe("es");
+    expect(textLanguage("Que la cita sea en la mañana, de ser posible.")).not.toBe("fr");
+  });
+
+  it("says nothing when the text has too few common words or mixes languages", () => {
+    expect(textLanguage("OK")).toBeUndefined();
+    expect(textLanguage("9 h - 13 h")).toBeUndefined();
+    expect(textLanguage("Bonjour, yes please")).toBeUndefined();
   });
 });
 
