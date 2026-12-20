@@ -37,6 +37,12 @@ export type PublicProfileSettingsResponse = {
   pageLocation?: { receptionistName: string; place: string } | null;
   url: string;
   canEdit: boolean;
+  /**
+   * The number the receptionist answers texts at, which Settings → QR code can
+   * print on a sign: a Canadian local one while the deployment answers texts;
+   * null otherwise.
+   */
+  textNumber: string | null;
 };
 
 type Form = {

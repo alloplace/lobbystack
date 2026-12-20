@@ -153,7 +153,7 @@ A QR link is a short address, `/q/<code>`, that a printed sign carries. It opens
 
 Since fork PR #273, on `develop/r3`, a scan of a link whose receptionist runs a survey opens that receptionist's page with the link's code in the address, `?via=<code>`, so a response to the survey can name the sign it came from ([surveys](surveys.md#know-which-qr-sign-a-response-came-from)). The scan is counted once, as before, and every other link opens the address it opened before.
 
-Since fork PR #354, on `develop/sms`, a link's code works in a text too: a text to the business's number that holds the code of an active link to a receptionist moves its conversation to that receptionist, or to the default while it's paused or archived, and that receptionist is told the text names its sign ([reach a listing by its code](sms.md#reach-a-listing-by-its-code)). A paused link and an external link name nobody.
+Since fork PR #354, on `develop/sms`, a link's code works in a text too: a text to the business's number that holds the code of an active link to a receptionist moves its conversation to that receptionist, or to the default while it's paused or archived, and that receptionist is told the text names its sign ([reach a listing by its code](sms.md#reach-a-listing-by-its-code)). A paused link and an external link name nobody. Since fork PR #355, the link's sign can say so: **Invite texts** prints "Or text K7M3QX to" the number the receptionist answers texts at ([invite texts on a sign](public-profile-and-qr.md#invite-texts-on-a-sign)).
 
 ## Know who answered
 

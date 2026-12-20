@@ -1,19 +1,51 @@
 ---
-title: "Print a QR code for your public profile"
-description: "Print signs with a QR code that opens your business's public profile, in three templates and four sizes on A4 paper."
+title: "Print QR code signs"
+description: "Print signs with QR codes that open your public profile, an AI agent's page or another website, count each sign's scans, and invite texts."
 sidebarTitle: "QR code"
 contentType: "How-to"
 ---
 
-The **Settings** > **QR code** page makes printable signs with a QR code that opens your [public profile](/settings/public-profile). Put them on your door, your counter, or your tables. The code is made in your browser from the page's address, and nothing is saved.
+**QR codes**, in the sidebar, makes printable signs with a QR code, and the same page is **Settings** > **QR code**. Put the signs on your door, your counter, your tables or a lawn sign. Each code opens your [public profile](/settings/public-profile), the page of one of your AI agents, or a page on another website. The signs are drawn in your browser, and nothing about a sign is saved: choose its settings each time you print.
 
-Every member of your business can print the signs.
+Every member of your business can print signs, copy addresses and download codes. Owners and admins make, edit, pause and resume links.
+
+## Your QR codes
+
+The table at the top lists your codes:
+
+- **Business page**: the code of your public profile itself. Its scans aren't counted.
+- Your links: each has its own short address, ending in a code such as `k7m3qx`, and counts the scans of the signs that carry it. Make one for each sign, such as one for the front window and one for the counter, to see which one gets scanned.
+
+With several AI agents, each link names the agent that answers in **Answered by**: its code opens that agent's page, so visitors reach the right one for that place. While that agent is paused, your default agent answers.
+
+### Make a link
+
+<Steps>
+  <Step title="Select New link">
+    Select **New link** above the table.
+  </Step>
+  <Step title="Name it">
+    Enter a **Label**, such as where the sign will hang. Only your team sees it.
+  </Step>
+  <Step title="Choose who answers">
+    With several AI agents, choose one in **Answered by**.
+  </Step>
+  <Step title="Create it">
+    Select **Create link**. The link's sign shows below the table.
+  </Step>
+</Steps>
+
+A link's address never changes, so the signs you've printed keep working when you edit the link. Pause a link from its row's menu, and its signs open your business page until you resume it.
+
+### Link to another website
+
+**New external link** makes a link that opens a page on another website, such as your menu or your reviews. Give it a **Label** and the page's **Address**. Its sign carries a short address of its own like any link, so each scan is counted before the visitor goes on to the page. Its sign invites a scan without promising a chat, and says "QR code by LobbyStack" instead of "Answered by".
 
 ## Print a sign
 
 <Steps>
-  <Step title="Open QR code settings">
-    Go to **Settings** > **QR code**. **Opens** shows the address the code opens.
+  <Step title="Choose the code">
+    Select a row in the table, or choose it in **Link** on the sign below. The sign starts with your business page's code.
   </Step>
   <Step title="Choose a template">
     **Signal** is a yellow sign. **Front desk** is white and uses less toner. **Night** is black, for dim rooms.
@@ -39,13 +71,27 @@ Every member of your business can print the signs.
   Scan the printed sign with two phones before you put it up. Matte paper scans better than glossy paper. For a PDF, choose **Save as PDF** in the print window.
 </Tip>
 
+## Invite texts
+
+Where your AI agents can answer texts ([AI replies to texts](/integrations/sms#ai-replies-to-texts)), the sign has **Invite texts**. Tick it, and the sign prints your texting number in bold under its call to scan:
+
+- On a link's sign, with the link's code: "Or text K7M3QX to (604) 555-0100". A text with the code goes to the link's AI agent, which knows the text is about it, so it doesn't ask which place or listing the customer means.
+- On your business page's sign: "Or text us at (604) 555-0100".
+
+An external link's sign never has it. **Invite texts** starts unticked, so your signs look as they did until you choose it. Your AI agent answers these texts while **Answer texts** is on in **AI settings**; otherwise your team answers them in **Messages**.
+
 ## What the sign says
 
 - Your business name.
-- Your message, as the headline.
-- "Scan to chat with us" when your public profile has a chat, or "Scan to visit our page" when it doesn't.
-- The page's address, for anyone who'd rather type it.
-- "Answered by LobbyStack".
+- Your message, as the headline. It starts as a short invitation to ask a question, which names the AI agent on a link to an agent other than your default one, and its street when it has one.
+- "Scan to chat with us" when your public profile has a chat, with the agent's name on a link to another agent, or "Scan to visit our page" when there's no chat.
+- With **Invite texts**, your texting number.
+- The code's address, for anyone who'd rather type it.
+- "Answered by LobbyStack", or "QR code by LobbyStack" on an external link's sign.
+
+## See how often a sign is scanned
+
+**Scans, 30 days** in the table shows each link's scans over the last 30 days. Select a link's row to see **Scans per day** under its sign. A scan counts only when a phone opens the link while your profile is published.
 
 ## Before your profile is published
 

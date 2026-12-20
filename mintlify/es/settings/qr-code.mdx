@@ -1,19 +1,51 @@
 ---
-title: "Imprima un código QR para su perfil público"
-description: "Imprima carteles con un código QR que abre el perfil público de su negocio, en tres plantillas y cuatro tamaños en papel A4."
+title: "Imprima carteles con un código QR"
+description: "Imprima carteles con códigos QR que abren su perfil público, la página de un agente de IA u otro sitio web, cuente los escaneos de cada cartel e invite a enviar SMS."
 sidebarTitle: "Código QR"
 contentType: "How-to"
 ---
 
-La página **Configuración** > **Código QR** crea carteles para imprimir con un código QR que abre su [perfil público](/es/settings/public-profile). Póngalos en su puerta, su mostrador o sus mesas. El código se crea en su navegador a partir de la dirección de la página, y no se guarda nada.
+**Códigos QR**, en la barra lateral, crea carteles para imprimir con un código QR, y la misma página es **Configuración** > **Código QR**. Ponga los carteles en su puerta, su mostrador, sus mesas o un letrero en un terreno. Cada código abre su [perfil público](/es/settings/public-profile), la página de uno de sus agentes de IA o una página de otro sitio web. Los carteles se crean en su navegador, y no se guarda nada de un cartel: elija sus ajustes cada vez que imprima.
 
-Todos los miembros de su negocio pueden imprimir los carteles.
+Todos los miembros de su negocio pueden imprimir carteles, copiar direcciones y descargar códigos. Los propietarios y administradores crean, editan, pausan y reanudan los enlaces.
+
+## Sus códigos QR
+
+La tabla de arriba muestra sus códigos:
+
+- **Página del negocio**: el código de su propio perfil público. Sus escaneos no se cuentan.
+- Sus enlaces: cada uno tiene su propia dirección corta, que termina en un código como `k7m3qx`, y cuenta los escaneos de los carteles que lo llevan. Cree uno para cada cartel, por ejemplo uno para el escaparate y otro para el mostrador, para ver cuál se escanea.
+
+Con varios agentes de IA, cada enlace indica el agente que atiende en **Atendido por**: su código abre la página de ese agente, para que los visitantes lleguen al indicado para ese lugar. Mientras ese agente está en pausa, atiende su agente predeterminado.
+
+### Cree un enlace
+
+<Steps>
+  <Step title="Seleccione Nuevo enlace">
+    Seleccione **Nuevo enlace** encima de la tabla.
+  </Step>
+  <Step title="Póngale nombre">
+    Escriba una **Etiqueta**, como el lugar donde se colocará el cartel. Solo su equipo la ve.
+  </Step>
+  <Step title="Elija quién atiende">
+    Con varios agentes de IA, elija uno en **Atendido por**.
+  </Step>
+  <Step title="Créelo">
+    Seleccione **Crear enlace**. El cartel del enlace aparece debajo de la tabla.
+  </Step>
+</Steps>
+
+La dirección de un enlace nunca cambia, así que los carteles que imprimió siguen funcionando cuando edita el enlace. Pause un enlace desde el menú de su fila: sus carteles abren la página de su negocio hasta que lo reanude.
+
+### Enlace a otro sitio web
+
+**Nuevo enlace externo** crea un enlace que abre una página de otro sitio web, como su menú o sus reseñas. Dele una **Etiqueta** y la **Dirección** de la página. Su cartel lleva una dirección corta propia, como cualquier enlace, así que cada escaneo se cuenta antes de que el visitante vaya a la página. Su cartel invita a escanear sin prometer un chat, y dice «Código QR de LobbyStack» en lugar de «Atendido por».
 
 ## Imprima un cartel
 
 <Steps>
-  <Step title="Abra la configuración del código QR">
-    Vaya a **Configuración** > **Código QR**. **Abre** muestra la dirección que abre el código.
+  <Step title="Elija el código">
+    Seleccione una fila de la tabla, o elíjala en **Enlace**, en el cartel de abajo. El cartel empieza con el código de la página de su negocio.
   </Step>
   <Step title="Elija una plantilla">
     **Señal** es un cartel amarillo. **Recepción** es blanco y usa menos tóner. **Noche** es negro, para lugares con poca luz.
@@ -39,13 +71,27 @@ Todos los miembros de su negocio pueden imprimir los carteles.
   Escanee el cartel impreso con dos teléfonos antes de colocarlo. El papel mate se escanea mejor que el brillante. Para un PDF, elija **Guardar como PDF** en la ventana de impresión.
 </Tip>
 
+## Invite a enviar SMS
+
+Donde sus agentes de IA pueden responder a los SMS ([respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)), el cartel tiene **Invitar a enviar SMS**. Márquelo, y el cartel imprime su número para SMS en negrita debajo de la invitación a escanear:
+
+- En el cartel de un enlace, con el código del enlace: «O envíe K7M3QX por SMS al (604) 555-0100». Un SMS con el código llega al agente de IA del enlace, que sabe que el SMS trata de él, así que no pregunta a qué lugar o anuncio se refiere el cliente.
+- En el cartel de la página de su negocio: «O escríbanos por SMS al (604) 555-0100».
+
+El cartel de un enlace externo nunca lo tiene. **Invitar a enviar SMS** empieza desmarcado, así que sus carteles quedan como antes hasta que lo elija. Su agente de IA responde a estos SMS mientras **Responder a los SMS** está activado en **Ajustes de IA**; si no, su equipo los responde en **Mensajes**.
+
 ## Lo que dice el cartel
 
 - El nombre de su negocio.
-- Su mensaje, como titular.
-- «Escanee para chatear con nosotros» cuando su perfil público tiene chat, o «Escanee para ver nuestra página» cuando no lo tiene.
-- La dirección de la página, para quien prefiera escribirla.
-- «Atendido por LobbyStack».
+- Su mensaje, como titular. Empieza como una breve invitación a hacer una pregunta, que nombra al agente de IA en el enlace de un agente distinto del predeterminado, y su calle cuando tiene una.
+- «Escanee para chatear con nosotros» cuando su perfil público tiene chat, con el nombre del agente en el enlace de otro agente, o «Escanee para ver nuestra página» sin chat.
+- Con **Invitar a enviar SMS**, su número para SMS.
+- La dirección del código, para quien prefiera escribirla.
+- «Atendido por LobbyStack», o «Código QR de LobbyStack» en el cartel de un enlace externo.
+
+## Vea cuántas veces se escanea un cartel
+
+**Escaneos, 30 días**, en la tabla, muestra los escaneos de cada enlace en los últimos 30 días. Seleccione la fila de un enlace para ver **Escaneos por día** debajo de su cartel. Un escaneo solo cuenta cuando un teléfono abre el enlace mientras su perfil está publicado.
 
 ## Antes de publicar su perfil
 

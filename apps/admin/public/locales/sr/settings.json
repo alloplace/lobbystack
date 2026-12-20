@@ -450,6 +450,11 @@
       "none": "Ništa",
       "tooLong": "Ova adresa je predugačka za naziv ili logo u sredini koda, pa je kod običan."
     },
+    "text": {
+      "label": "Poziv na SMS",
+      "hint": "Štampa Vaš broj za SMS, {{number}}, ispod poziva na skeniranje.",
+      "hintCode": "Štampa Vaš broj za SMS, {{number}}, sa kodom ovog linka: SMS sa kodom stiže recepcioneru koga ovaj link otvara."
+    },
     "language": {
       "label": "Jezik",
       "hint": "Jezik reči odštampanih na natpisu."
@@ -473,7 +478,9 @@
       "scanPage": "Skenirajte i posetite našu stranicu",
       "scanLink": "Skenirajte kamerom telefona",
       "answeredBy": "Odgovara <brand>{{appName}}</brand>",
-      "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>"
+      "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>",
+      "textUs": "Ili nam pošaljite SMS na {{number}}",
+      "textCode": "Ili pošaljite {{code}} SMS-om na {{number}}"
     },
     "chart": {
       "title": "Skeniranja po danu",

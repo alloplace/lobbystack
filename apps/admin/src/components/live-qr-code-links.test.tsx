@@ -113,6 +113,7 @@ function view(settings: Partial<PublicProfileSettingsResponse["settings"]> = {})
     widgetKeys: [{ id: KEY, label: "Main website", lastUsedAt: null, createdAt: "2026-09-01T12:00:00.000Z" }],
     url: PAGE_URL,
     canEdit: true,
+    textNumber: null,
   };
 }
 
@@ -645,6 +646,62 @@ describe("the sign of the chosen code", () => {
     const [drawing, options] = vi.mocked(qrCodePng).mock.calls[0]!;
     expect(drawing).toMatchObject({ text: `https://app.example.com/q/${frontWindow.code}` });
     expect(options.title).toBe(`QR code that opens https://app.example.com/q/${frontWindow.code}`);
+  });
+});
+
+describe("inviting texts on a sign", () => {
+  // The number the receptionist answers texts at, a Canadian local one.
+  const TEXTS = "+16045550100";
+  const invite = () => within(signCard()).getByRole("checkbox", { name: "Invite texts" });
+  const printed = () => document.querySelector(".qr-print-root")?.textContent ?? "";
+
+  it("prints the texting number on the business page's sign, and the link's code with it on a link's, when the owner asks", async () => {
+    const lawnSign = link("Lawn sign", SALES.id, { code: "k7m3qx" });
+    await setup({ links: [lawnSign], profile: { ...view(), textNumber: TEXTS } });
+    await within(linksCard()).findByText("Lawn sign");
+    // Off until the owner asks: a sign printed before stays as it was.
+    expect(invite().getAttribute("aria-checked")).toBe("false");
+    expect(within(preview()).queryByText(/^Or text/)).toBeNull();
+    expect(within(signCard()).getByText("Prints your texting number, (604) 555-0100, under the call to scan.")).toBeTruthy();
+
+    await userEvent.click(invite());
+    // As Canadians write it, on one line: a no-break space keeps the number together.
+    expect(within(preview()).getByText("Or text us at (604) 555-0100").textContent).toBe("Or text us at (604)\u00a0555-0100");
+    expect(printed()).toContain("Or text us at (604)\u00a0555-0100");
+
+    // A link's sign adds its code, in capitals as people type it, which takes the text to the link's receptionist.
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "Lawn sign" }));
+    expect(invite().getAttribute("aria-checked")).toBe("true");
+    expect(within(preview()).getByText("Or text K7M3QX to (604) 555-0100")).toBeTruthy();
+    expect(within(signCard()).getByText("Prints your texting number, (604) 555-0100, with this link's code: a text with the code goes to the receptionist this link opens.")).toBeTruthy();
+    expect(printed()).toContain("Or text K7M3QX to (604)\u00a0555-0100");
+
+    await userEvent.click(invite());
+    expect(within(preview()).queryByText(/^Or text/)).toBeNull();
+  });
+
+  it("leaves it off an external link's sign, since no receptionist answers there", async () => {
+    const menu = externalLink("Menu", "https://example.com/menu", { code: "m3nu4x" });
+    await setup({ links: [menu], profile: { ...view(), textNumber: TEXTS } });
+    await userEvent.click(invite());
+    await userEvent.click(await within(linksCard()).findByRole("button", { name: "Menu" }));
+    expect(within(signCard()).queryByRole("checkbox", { name: "Invite texts" })).toBeNull();
+    expect(within(preview()).queryByText(/^Or text/)).toBeNull();
+    // Back on the business page's sign, the choice still stands.
+    fireEvent.change(within(signCard()).getByLabelText("Link"), { target: { value: "" } });
+    expect(within(preview()).getByText("Or text us at (604) 555-0100")).toBeTruthy();
+  });
+
+  it("offers nothing where the receptionist doesn't answer texts", async () => {
+    await setup({ links: [link("Lawn sign", SALES.id, { code: "k7m3qx" })] });
+    await within(linksCard()).findByText("Lawn sign");
+    expect(within(signCard()).queryByRole("checkbox", { name: "Invite texts" })).toBeNull();
+  });
+
+  it("writes a number in another country's format as the world dials it", async () => {
+    await setup({ profile: { ...view({ address: { line1: null, line2: null, city: "Lyon", region: null, postalCode: null, countryCode: "FR" } }), textNumber: TEXTS } });
+    await userEvent.click(invite());
+    expect(within(preview()).getByText("Or text us at +1 604 555 0100")).toBeTruthy();
   });
 });
 

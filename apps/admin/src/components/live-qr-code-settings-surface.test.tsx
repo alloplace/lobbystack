@@ -59,6 +59,7 @@ function view(overrides: Partial<PublicProfileSettingsResponse> = {}, settings: 
     widgetKeys: [{ id: KEY, label: "Main website", lastUsedAt: null, createdAt: "2026-09-01T12:00:00.000Z" }],
     url: URL_,
     canEdit: true,
+    textNumber: null,
     ...overrides,
   };
 }
@@ -206,6 +207,18 @@ describe("QR code settings", () => {
     fireEvent.change(screen.getByLabelText("qrCode.language.label"), { target: { value: "es" } });
     expect(message().value).toBe("Bienvenue");
     expect(within(preview()).getByText("es:qrCode.sign.scanPage")).toBeTruthy();
+  });
+
+  it("writes the invitation to text in the sign's language", async () => {
+    await setup(view({ textNumber: "+16045550100" }));
+    await screen.findByText(URL_);
+    fireEvent.click(screen.getByRole("checkbox", { name: "qrCode.text.label" }));
+    expect(within(preview()).getByText('qrCode.sign.textUs:{"number":"(604) 555-0100"}')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("qrCode.language.label"), { target: { value: "fr" } });
+    expect(within(preview()).getByText('fr:qrCode.sign.textUs:{"number":"(604) 555-0100"}')).toBeTruthy();
+    // The box and its hint stay in the dashboard's language.
+    expect(screen.getByText('qrCode.text.hint:{"number":"(604) 555-0100"}')).toBeTruthy();
   });
 
   it("prints with the browser's print dialog", async () => {
