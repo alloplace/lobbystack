@@ -1,6 +1,6 @@
 import { boolean, char, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-// The tables migrations 0167 and 0168 add for info packages, as 0169, 0170, 0171 and 0173 changed them
+// The tables migrations 0167 and 0168 add for info packages, as 0169, 0170, 0171, 0173 and 0191 changed them
 // (docs/features/info-packages.md). index.ts imports this module, through
 // featureTables.ts, before it defines its own tables, so nothing here may read
 // one of them while this module loads: only the references' callbacks, which
@@ -9,7 +9,7 @@ import { businesses, calls, contacts, conversations, receptionistProfiles, stora
 
 type InfoPackageStatus = "draft" | "active" | "paused" | "archived";
 type InfoPackageAudience = "all" | "selected";
-type InfoPackageDeliveryChannel = "call" | "chat" | "dashboard";
+type InfoPackageDeliveryChannel = "call" | "chat" | "text" | "dashboard";
 type InfoPackageDeliveryRequest = "asked" | "accepted_offer" | "team" | "test";
 type InfoPackageDeliveryStatus = "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed" | "shared";
 /** The email's subject and text in other languages, by interface language (info_packages_email_translations_check). */

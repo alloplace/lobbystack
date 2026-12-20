@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanInfoPackageFirstName, fillInfoPackageText, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, infoPackageTextFor, maskEmailAddress, packageEmailSender, packageEmailsPerHour, unknownInfoPackageVariables } from "./infoPackages";
+import { cleanInfoPackageFirstName, fillInfoPackageText, INFO_PACKAGE_DELIVERY_CHANNELS, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, infoPackageTextFor, maskEmailAddress, packageEmailSender, packageEmailsPerHour, textPackageLinkLine, unknownInfoPackageVariables, withoutTextPackageLinks } from "./infoPackages";
 
 describe("info package words", () => {
   const values = { first_name: "Jane", business_name: "Maple Strata", package_name: "Move-in package" };
@@ -150,5 +150,30 @@ describe("packageEmailSender", () => {
     expect(packageEmailSender({ senderName: "Maple Strata", appName: "Brand" }, { PACKAGE_EMAIL_FROM: "packages@send.example.test", EMAIL_FROM: "Brand <hello@example.test>" })).toEqual({ name: "Maple Strata via Brand", address: "packages@send.example.test" });
     expect(packageEmailSender({ senderName: "Maple Strata", appName: "Brand" }, { EMAIL_FROM: "\"Brand\" <hello@example.test>" })).toEqual({ name: "Maple Strata via Brand", address: "hello@example.test" });
     expect(packageEmailSender({ senderName: "Brand", appName: "brand" }, {})).toEqual({ name: "Brand", address: "no-reply@localhost" });
+  });
+});
+
+describe("a package's download link in a text", () => {
+  const url = `https://app.example.test/d/${"A".repeat(30)}_-${"b".repeat(38)}`;
+
+  it("records a text as a delivery's channel", () => {
+    expect(INFO_PACKAGE_DELIVERY_CHANNELS).toEqual(["call", "chat", "text", "dashboard"]);
+  });
+
+  it("puts the package's name, on one line, before the address", () => {
+    expect(textPackageLinkLine("Move-in package", url)).toBe(`Move-in package: ${url}`);
+    expect(textPackageLinkLine("  Move-in\n package  ", url)).toBe(`Move-in package: ${url}`);
+    expect(textPackageLinkLine("   ", url)).toBe(`Documents: ${url}`);
+    expect(textPackageLinkLine("x".repeat(200), url)).toBe(`${"x".repeat(120)}: ${url}`);
+  });
+
+  it("gives the receptionist a note where an earlier reply texted a link, never the link", () => {
+    const reply = `Here's the move-in package. The link works until January 19.\n\n${textPackageLinkLine("Move-in package", url)}\n${textPackageLinkLine("Price list", url.replace("AAAA", "CCCC"))}`;
+    expect(withoutTextPackageLinks(reply)).toBe("Here's the move-in package. The link works until January 19.\n\n(The download link for Move-in package was texted here.)\n(The download link for Price list was texted here.)");
+  });
+
+  it("leaves every other address and line alone", () => {
+    const words = "Book online at https://clinic.example.test/book.\nForms: https://clinic.example.test/forms/new\nShort: https://app.example.test/d/abc";
+    expect(withoutTextPackageLinks(words)).toBe(words);
   });
 });

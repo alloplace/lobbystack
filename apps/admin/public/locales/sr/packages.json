@@ -1,6 +1,7 @@
 {
   "page": {
     "intro": "Paketi fajlova i linkova koje recepcioner daje pozivaocu ili posetiocu sajta koji ih zatraži. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
+    "introWithTexts": "Paketi fajlova i linkova koje recepcioner daje osobi koja ih zatraži u pozivu, u četu na sajtu ili SMS porukom. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa, a u SMS poruci doda link na kraj svog odgovora; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
     "unavailable": "Informativni paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
     "view": "Prikaži",
     "views": {
@@ -134,7 +135,9 @@
     "offerWhenHint": "Jedan red, na primer: kada neko pita za dan useljenja, lift ili kućni red.",
     "notRead": "Recepcioneri ne čitaju fajlove da bi odgovarali na pitanja. Da bi odgovarali iz fajla, dodajte ga i u Znanje.",
     "chatLink": "Podeli link za preuzimanje u četu na sajtu",
+    "chatLinkWithTexts": "Podeli link za preuzimanje u četu na sajtu i u SMS porukama",
     "chatLinkHint": "Kada posetilac zatraži ovaj paket u četu na sajtu, ili u pozivu započetom dugmetom za poziv u četu, recepcioner prikaže njegov link za preuzimanje odmah u prozoru četa, a imejlom ga šalje samo ako posetilac to zatraži. Isključite ovo da bi se paket slao samo imejlom.",
+    "chatLinkHintWithTexts": "Kada neko zatraži ovaj paket u četu na sajtu, u pozivu započetom dugmetom za poziv u četu ili SMS porukom, recepcioner prikaže njegov link za preuzimanje u prozoru četa ili ga doda u svoju SMS poruku, a imejlom ga šalje samo ako osoba to zatraži. Isključite ovo da bi se paket slao samo imejlom.",
     "files": "Fajlovi i linkovi",
     "filesDescription": "Ono što osoba dobija, ovim redom. Dodajte samo materijal koji biste dali svakome ko pita.",
     "filesHint": "PDF, Word, PNG ili JPEG fajlovi do 25 MB svaki, ili https linkovi. Najviše {{count}} stavki.",
@@ -199,6 +202,7 @@
   },
   "sent": {
     "intro": "Svaki imejl sa paketom i svaki link za preuzimanje prikazan u četu ili pozivu na sajtu: ko je dobio koji paket, iz kog poziva ili četa, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
+    "introWithTexts": "Svaki imejl sa paketom i svaki link za preuzimanje dat u četu ili pozivu na sajtu ili SMS porukom: ko je dobio koji paket, iz kog poziva, četa ili SMS razgovora, i da li je stigao. Paket koji je pozivalac tražio, a nije dobio, ovde čeka tim. Slanja se čuvaju {{days}} dana.",
     "unavailable": "Evidencija poslatog nije mogla da se učita. Ponovo učitajte stranicu da pokušate opet.",
     "empty": "Još nema imejlova ni linkova sa paketima.",
     "more": "Prikaži još",
@@ -214,7 +218,8 @@
     "channel": {
       "call": "Poziv",
       "chat": "Čet",
-      "dashboard": "Kontrolna tabla"
+      "dashboard": "Kontrolna tabla",
+      "text": "SMS"
     },
     "request": {
       "asked": "Zatražio je",
@@ -258,18 +263,22 @@
       "title": "Isključiti link?",
       "description": "Niko više neće moći da otvori dokumente iz imejla poslatog na {{recipient}}. Isključen link ne može ponovo da se uključi.",
       "descriptionChat": "Niko više neće moći da otvori dokumente preko linka podeljenog u četu na sajtu. Isključen link ne može ponovo da se uključi.",
+      "descriptionText": "Niko više neće moći da otvori dokumente preko linka poslatog SMS porukom. Isključen link ne može ponovo da se uključi.",
       "confirm": "Isključi link"
     },
     "filter": {
       "all": "Svi imejlovi, linkovi i zahtevi",
       "requested": "Čeka tim ({{count}})",
-      "shared": "Linkovi podeljeni u četu i pozivima"
+      "shared": "Linkovi podeljeni u četu i pozivima",
+      "sharedWithTexts": "Linkovi podeljeni u četu, pozivima i SMS porukama"
     },
     "emptyRequests": "Nijedan zahtev ne čeka tim.",
     "emptyLinks": "Nijedan čet ni poziv na sajtu još nije podelio link.",
+    "emptyLinksWithTexts": "Nijedan čet, poziv ni SMS razgovor još nije podelio link.",
     "noAddress": "Još nema adrese",
     "heardOnCall": "Čuta u pozivu, nije proverena",
     "linkInChat": "Prikazano u četu",
+    "linkInText": "Poslato SMS porukom",
     "sendRequest": "Pošalji",
     "dismiss": "Odbaci",
     "requestOptions": "Opcije za zahtev za paket {{packageName}}",

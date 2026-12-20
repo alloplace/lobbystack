@@ -19,7 +19,7 @@ Webhooks send an HTTPS `POST` to your URL when something happens in a business, 
 | `contact.created` | A new contact appears, from a call, a text, a booking, the website widget or the API. | Contact | `contacts:read` |
 | `survey_response.completed` | A survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. | Survey response | `surveys:read` |
 | `survey_response.cohort_assigned` | A survey response joins a cohort when it ends. You get one event for each cohort. | Survey response, with `cohort` | `surveys:read` |
-| `info_package.sent` | An info package's email goes out, whether the AI receptionist sent it during a call or chat, or your team or the API sent it. | Package email | `packages:read` |
+| `info_package.sent` | An info package's email goes out, whether the AI receptionist sent it during a call, a chat or a text conversation, or your team or the API sent it. | Package email | `packages:read` |
 | `text.received` | A customer texts your business number, `STOP` and `HELP` included. | Text | `texts:read` |
 | `text.sent` | A text to a customer goes out, written by the receptionist or your team, or a fixed reply. | Text | `texts:read` |
 

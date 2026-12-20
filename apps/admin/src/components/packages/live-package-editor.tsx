@@ -130,7 +130,8 @@ function patchOf(draft: Draft, revision: number) {
   };
 }
 
-export function LivePackageEditor({ packageId }: { packageId: string }) {
+/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the link switch names texts too. */
+export function LivePackageEditor({ packageId, textReplies = false }: { packageId: string; textReplies?: boolean | undefined }) {
   const { i18n, t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();
   const { business, businesses } = useActiveBusiness();
@@ -244,7 +245,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
         {actions}
         {shown && issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
         <RequiredNote text={t("fields.requiredNote")} />
-        <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
+        <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} textReplies={textReplies} />
         <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
           <div className="flex flex-col gap-2" id={fieldId("items")}>
             <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} onChange={setItems} />
@@ -339,7 +340,7 @@ function markProps(field: PackageField, fieldId: SectionProps["fieldId"], marks:
   return marks[field] ? { "aria-invalid": true as const, "aria-describedby": `${fieldId(field)}-error` } : {};
 }
 
-function DetailsCard({ draft, onChange, disabled, fieldId, marks }: SectionProps) {
+function DetailsCard({ draft, onChange, disabled, fieldId, marks, textReplies }: SectionProps & { textReplies: boolean }) {
   const { t } = useTranslation("packages");
   const id = useId();
   return (
@@ -359,8 +360,8 @@ function DetailsCard({ draft, onChange, disabled, fieldId, marks }: SectionProps
       <Field orientation="horizontal">
         <Checkbox checked={draft.chatLink} disabled={disabled} id={`${id}-chat-link`} onCheckedChange={(checked) => onChange({ chatLink: checked === true })} />
         <FieldContent>
-          <FieldLabel htmlFor={`${id}-chat-link`}>{t("editor.chatLink")}</FieldLabel>
-          <FieldDescription>{t("editor.chatLinkHint")}</FieldDescription>
+          <FieldLabel htmlFor={`${id}-chat-link`}>{t(textReplies ? "editor.chatLinkWithTexts" : "editor.chatLink")}</FieldLabel>
+          <FieldDescription>{t(textReplies ? "editor.chatLinkHintWithTexts" : "editor.chatLinkHint")}</FieldDescription>
         </FieldContent>
       </Field>
       <p className="text-xs text-muted-foreground">{t("editor.notRead")}</p>

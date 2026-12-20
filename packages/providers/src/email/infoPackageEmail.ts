@@ -25,7 +25,7 @@ export type InfoPackageEmailInput = {
   timeZone: string;
   items: Array<{ name: string; kind: InfoPackageItemKind }>;
   /** Where the package was asked for, and when. */
-  channel: "call" | "chat" | "dashboard";
+  channel: "call" | "chat" | "text" | "dashboard";
   test: boolean;
   requestedAt: Date;
   mailingAddress: string;
@@ -43,7 +43,7 @@ type Copy = {
   testEyebrow: string;
   testNote: (packageName: string) => string;
   testSubject: string;
-  reason: { call: (sender: string, packageName: string, date: string) => string; chat: (sender: string, packageName: string, date: string) => string; team: (sender: string, packageName: string) => string; test: (sender: string, date: string) => string };
+  reason: { call: (sender: string, packageName: string, date: string) => string; chat: (sender: string, packageName: string, date: string) => string; text: (sender: string, packageName: string, date: string) => string; team: (sender: string, packageName: string) => string; test: (sender: string, date: string) => string };
   unsubscribeLead: (sender: string) => string;
   unsubscribe: string;
   privacyLead: string;
@@ -64,6 +64,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} sent you ${name} because you asked for it on a call on ${date}.`,
       chat: (sender, name, date) => `${sender} sent you ${name} because you asked for it in a chat on their website on ${date}.`,
+      text: (sender, name, date) => `${sender} sent you ${name} because you asked for it in a text message on ${date}.`,
       team: (sender, name) => `${sender} sent you ${name} at your request.`,
       test: (sender, date) => `This test was sent from ${sender}'s dashboard on ${date}.`,
     },
@@ -83,6 +84,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} vous a envoyé ${name} à la suite de votre demande lors d'un appel le ${date}.`,
       chat: (sender, name, date) => `${sender} vous a envoyé ${name} à la suite de votre demande dans une discussion sur son site web le ${date}.`,
+      text: (sender, name, date) => `${sender} vous a envoyé ${name} à la suite de votre demande par texto le ${date}.`,
       team: (sender, name) => `${sender} vous envoie ${name} à votre demande.`,
       test: (sender, date) => `Ce test a été envoyé depuis le tableau de bord de ${sender} le ${date}.`,
     },
@@ -102,6 +104,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (sender, name, date) => `${sender} le envió ${name} en respuesta a su solicitud en una llamada el ${date}.`,
       chat: (sender, name, date) => `${sender} le envió ${name} en respuesta a su solicitud en un chat de su sitio web el ${date}.`,
+      text: (sender, name, date) => `${sender} le envió ${name} en respuesta a su solicitud por mensaje de texto el ${date}.`,
       team: (sender, name) => `${sender} le envió ${name} a solicitud suya.`,
       test: (sender, date) => `Esta prueba se envió desde el panel de ${sender} el ${date}.`,
     },
@@ -121,6 +124,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
     reason: {
       call: (_sender, name, date) => `Ovaj imejl ste dobili jer ste zatražili ${name} tokom poziva (${date}).`,
       chat: (_sender, name, date) => `Ovaj imejl ste dobili jer ste zatražili ${name} u četu na veb-sajtu (${date}).`,
+      text: (_sender, name, date) => `Ovaj imejl ste dobili jer ste zatražili ${name} u SMS poruci (${date}).`,
       team: (_sender, name) => `Ovaj imejl ste dobili jer ste zatražili ${name}, pa vam ga je tim poslao.`,
       test: (_sender, date) => `Ovaj probni imejl je poslat sa kontrolne table (${date}).`,
     },
@@ -156,6 +160,7 @@ export function renderInfoPackageEmail(input: InfoPackageEmailInput): { subject:
   const reason = input.test ? copy.reason.test(input.senderName, requested)
     : input.channel === "call" ? copy.reason.call(input.senderName, input.packageName, requested)
     : input.channel === "chat" ? copy.reason.chat(input.senderName, input.packageName, requested)
+    : input.channel === "text" ? copy.reason.text(input.senderName, input.packageName, requested)
     : copy.reason.team(input.senderName, input.packageName);
   const sender = [input.senderName, input.mailingAddress].filter(Boolean).join(", ");
   const footer = [reason, `${sender}.`, input.contactLine.trim(), copy.unsubscribeLead(input.senderName)].filter(Boolean).join(" ");

@@ -1,6 +1,7 @@
 {
   "page": {
     "intro": "Packages of files and links your receptionist gives to a caller or website visitor who asks for them. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat, and on a call from its call button, it shows the package's download link right in the chat window; on a phone call, or when someone asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
+    "introWithTexts": "Packages of files and links your receptionist gives to someone who asks for them on a call, in the website chat or by text. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat, and on a call from its call button, it shows the package's download link right in the chat window, and in a text it adds the link at the end of its reply; on a phone call, or when someone asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
     "unavailable": "Info packages couldn't be loaded. Reload the page to try again.",
     "view": "Show",
     "views": {
@@ -131,7 +132,9 @@
     "offerWhenHint": "One line, for example: when someone asks about move-in day, the elevator or building rules.",
     "notRead": "Receptionists don't read the files to answer questions. To have them answer from a file, add it to Knowledge too.",
     "chatLink": "Share a download link in website chats",
+    "chatLinkWithTexts": "Share a download link in website chats and texts",
     "chatLinkHint": "When a visitor asks for this package in the website chat, or on a call from the chat's call button, the receptionist shows its download link right in the chat window, and emails it only if they ask. Turn this off to send it by email only.",
+    "chatLinkHintWithTexts": "When someone asks for this package in the website chat, on a call from the chat's call button, or by text, the receptionist shows its download link in the chat window or adds it to its text, and emails it only if they ask. Turn this off to send it by email only.",
     "files": "Files and links",
     "filesDescription": "What the person receives, in this order. Add only material you would hand anyone who asks.",
     "filesHint": "PDF, Word, PNG or JPEG files up to 25 MB each, or https links. Up to {{count}} items.",
@@ -196,6 +199,7 @@
   },
   "sent": {
     "intro": "Every package email, and every download link a website chat or call showed: who got which package, from which call or chat, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
+    "introWithTexts": "Every package email, and every download link a website chat, call or text gave: who got which package, from which call, chat or text, and whether it arrived. A package a caller asked for and didn't get waits here for the team. Sends are kept for {{days}} days.",
     "unavailable": "The Sent log couldn't be loaded. Reload the page to try again.",
     "empty": "No package emails or links yet.",
     "more": "Show more",
@@ -211,7 +215,8 @@
     "channel": {
       "call": "Call",
       "chat": "Chat",
-      "dashboard": "Dashboard"
+      "dashboard": "Dashboard",
+      "text": "Text"
     },
     "request": {
       "asked": "Asked for it",
@@ -254,18 +259,22 @@
       "title": "Turn the link off?",
       "description": "Nobody can open the documents from the email to {{recipient}} any more. A link can't be turned back on.",
       "descriptionChat": "Nobody can open the documents from the link shared in the website chat any more. A link can't be turned back on.",
+      "descriptionText": "Nobody can open the documents from the link sent by text any more. A link can't be turned back on.",
       "confirm": "Turn link off"
     },
     "filter": {
       "all": "Every email, link and request",
       "requested": "Waiting for the team ({{count}})",
-      "shared": "Links shared in chats and calls"
+      "shared": "Links shared in chats and calls",
+      "sharedWithTexts": "Links shared in chats, calls and texts"
     },
     "emptyRequests": "No request waits for the team.",
     "emptyLinks": "No website chat or call has shared a link yet.",
+    "emptyLinksWithTexts": "No website chat, call or text has shared a link yet.",
     "noAddress": "No address yet",
     "heardOnCall": "Heard on the call, not checked",
     "linkInChat": "Shown in the chat",
+    "linkInText": "Sent by text",
     "sendRequest": "Send",
     "dismiss": "Dismiss",
     "requestOptions": "Options for the request for {{packageName}}",

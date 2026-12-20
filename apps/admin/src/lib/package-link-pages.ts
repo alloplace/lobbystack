@@ -55,6 +55,11 @@ function formatSize(bytes: number, locale: InterfaceLocale): string {
     .format(megabytes ? bytes / (1024 * 1024) : Math.max(1, Math.round(bytes / 1024)));
 }
 
+/** Where the page asks for the documents again: by replying to the email, in the website chat, or by replying to the text. */
+function askAgain(via: InfoPackageLinkSource | undefined): "" | "Chat" | "Text" {
+  return via === "chat" ? "Chat" : via === "text" ? "Text" : "";
+}
+
 /** The download page: the package's files and links, each behind its own address, and until when they work. */
 export function packageDownloadPage(input: {
   locale: InterfaceLocale;
@@ -83,15 +88,15 @@ export function packageDownloadPage(input: {
     + (input.items.length
       ? paragraph(t("download.intro")) + `<ul style="list-style:none;margin:8px 0 0;padding:0;border-bottom:1px solid #E5E5E5">${rows}</ul>`
         + paragraph(t("download.expires", { date: formatDate(input.expiresAt, input.locale, input.timeZone) }), "#6B6B6B")
-      : paragraph(t(input.via === "chat" ? "download.emptyChat" : "download.empty")));
+      : paragraph(t(`download.empty${askAgain(input.via)}`)));
   return page(input.locale, input.packageName, main, t("footer", { senderName: input.senderName }));
 }
 
-/** Why a link opens no documents: turned off, expired, unknown, or the page failing. A chat's link that is off or expired says to ask in the chat. */
+/** Why a link opens no documents: turned off, expired, unknown, or the page failing. A chat's or a text's link that is off or expired says to ask there. */
 export function packageLinkMessagePage(input: { locale: InterfaceLocale; appName: string; message: PackageLinkMessage; via?: InfoPackageLinkSource | undefined }): string {
   const t = translator(input.locale, input.appName);
-  const chat = input.via === "chat" && (input.message === "off" || input.message === "expired");
-  return page(input.locale, t(`${input.message}.title`), heading(t(`${input.message}.title`)) + paragraph(t(`${input.message}.${chat ? "bodyChat" : "body"}`)));
+  const where = input.message === "off" || input.message === "expired" ? askAgain(input.via) : "";
+  return page(input.locale, t(`${input.message}.title`), heading(t(`${input.message}.title`)) + paragraph(t(`${input.message}.body${where}`)));
 }
 
 /** The unsubscribe page: a button that asks before it stops anything, or the word that it has. */

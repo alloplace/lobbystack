@@ -7,7 +7,7 @@ import { billingAccounts, conversations, infoPackageDeliveries, infoPackageSetti
 import { getInfoPackageEmailForApi, listInfoPackageEmailsForApi, readInfoPackageEmailsApiFilter } from "../publicApi/packages";
 import { shareInfoPackageLinkForConversation, type InfoPackageChatLinkOutcome, type InfoPackageChatLinkRequest } from "./chatLinks";
 import { deleteExpiredInfoPackageDeliveriesInTransaction, getInfoPackageDeliveryInTransaction, listInfoPackageDeliveriesInTransaction, openInfoPackageLinkInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
-import { activePackage, asWorker, chat, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Conversation, type Seeded } from "./fixtures.testing";
+import { activePackage, asWorker, chat, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, textConversation, worker, type Conversation, type Seeded } from "./fixtures.testing";
 import { deleteInfoPackageInTransaction, getInfoPackageInTransaction, setInfoPackageStatusInTransaction, updateInfoPackageInTransaction } from "./library";
 import { infoPackageEmailsThisMonth } from "./sendCounts";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
@@ -225,6 +225,52 @@ describe.skipIf(!client)("a package's link in a website chat", () => {
       expect(await owner(tx, maple, (actor) => getInfoPackageInTransaction(tx, { businessId: actor.businessId, packageId: movein }))).toMatchObject({ sentThisMonth: 0, everSent: true });
       const kept = await owner(tx, maple, (actor) => failure(tx, () => deleteInfoPackageInTransaction(tx, { ...actor, packageId: movein })));
       expect(kept?.code).toBe("info_package_sent");
+    });
+  });
+});
+
+describe.skipIf(!client)("a package's link in a text", () => {
+  it("saves the link under the text conversation as a text's, once a package, and says so on the download page", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movein = await activePackage(tx, maple);
+      const texting = await textConversation(tx, maple);
+      const now = new Date();
+
+      const first = shared(await share(tx, maple, movein, texting, now, { locale: "en", evidence: "Can you text me the move-in package?" }));
+      expect(first).toMatchObject({ packageName: "Move-in package", expiresAt: new Date(now.getTime() + 30 * DAY_MS), again: false });
+      const [row] = await rows(tx, maple.businessId);
+      expect(row).toMatchObject({
+        id: first.deliveryId, status: "shared", channel: "text", request: "asked", requestEvidence: "Can you text me the move-in package?", locale: "en",
+        conversationId: texting.conversationId, contactId: texting.contactId, receptionistId: maple.mainId, callId: null, recipientEmail: null, recipientHash: null,
+      });
+      expect(shared(await share(tx, maple, movein, texting, new Date(now.getTime() + 60_000)))).toEqual({ ...first, again: true });
+      expect(await rows(tx, maple.businessId)).toHaveLength(1);
+
+      const token = { businessId: maple.businessId, deliveryId: first.deliveryId, linkVersion: 1 };
+      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, now))).toMatchObject({ state: "open", packageName: "Move-in package", via: "text" });
+      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, new Date(now.getTime() + 31 * DAY_MS)))).toEqual({ state: "expired", senderName: "Maple Strata", locale: "en", via: "text" });
+      await owner(tx, maple, (actor) => turnOffInfoPackageLinkInTransaction(tx, { ...actor, deliveryId: first.deliveryId }));
+      expect(await asWorker(tx, maple.businessId, (scoped) => openInfoPackageLinkInTransaction(scoped, token, now))).toEqual({ state: "off", senderName: "Maple Strata", locale: "en", via: "text" });
+      expect(await share(tx, maple, movein, texting, now)).toEqual({ status: "refused", reason: "link_off" });
+    });
+  });
+
+  it("refuses a blocked customer and a package by email only, and lists the link in the Sent log as a text's", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movein = await activePackage(tx, maple);
+      const plans = await activePackage(tx, maple, "Floor plans");
+      const current = await owner(tx, maple, (actor) => getInfoPackageInTransaction(tx, { businessId: actor.businessId, packageId: plans }));
+      await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: plans, patch: { revision: current!.revision, chatLink: false } }));
+
+      expect(await share(tx, maple, movein, await textConversation(tx, maple, { operatorBlockedAt: new Date() }))).toEqual({ status: "refused", reason: "blocked" });
+      const texting = await textConversation(tx, maple);
+      expect(await share(tx, maple, plans, texting)).toEqual({ status: "refused", reason: "email_only" });
+      const link = shared(await share(tx, maple, movein, texting));
+
+      const listed = await owner(tx, maple, (actor) => listInfoPackageDeliveriesInTransaction(tx, { businessId: actor.businessId }));
+      expect(listed.deliveries).toEqual([expect.objectContaining({ id: link.deliveryId, channel: "text", status: "shared", recipientEmail: null, conversationId: texting.conversationId })]);
     });
   });
 });

@@ -70,7 +70,7 @@ export type PackageDelivery = {
   /** Null for a request without an address and for a chat's link; a request's address was heard on the call and never checked. */
   recipientEmail: string | null;
   firstName: string | null;
-  channel: "call" | "chat" | "dashboard";
+  channel: "call" | "chat" | "text" | "dashboard";
   request: "asked" | "accepted_offer" | "team" | "test";
   status: "requested" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "suppressed" | "failed" | "shared";
   statusReason: string | null;

@@ -73,11 +73,58 @@ describe("toSmsText", () => {
   });
 
   it("leaves a short reply whole", () => {
-    expect(toSmsText("We're open until 5 today.")).toEqual({ text: "We're open until 5 today.", segments: 1, removedAddresses: 0, labeled: false, cut: false });
+    expect(toSmsText("We're open until 5 today.")).toEqual({ text: "We're open until 5 today.", segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 0 });
   });
 
   it("gives nothing for a reply with no words, and labels nothing", () => {
-    expect(toSmsText("  \u{1F60A}  ", { aiLabel: label("en") })).toEqual({ text: "", segments: 0, removedAddresses: 0, labeled: false, cut: false });
+    expect(toSmsText("  \u{1F60A}  ", { aiLabel: label("en") })).toEqual({ text: "", segments: 0, removedAddresses: 0, labeled: false, cut: false, links: 0 });
+  });
+});
+
+describe("toSmsText with package links", () => {
+  const url = (letter: string) => `https://app.example.test/d/${letter.repeat(70)}`;
+  const movein = { packageName: "Move-in package", url: url("a") };
+
+  it("ends the reply with each link the receptionist shared, whole, on a line of its own after the words", () => {
+    const sms = toSmsText("Here's the move-in package. The link works until January 19.", { known, links: [movein] });
+    const text = `Here's the move-in package. The link works until January 19.\n\nMove-in package: ${url("a")}`;
+    expect(sms).toEqual({ text, segments: estimateSmsSegments(text), removedAddresses: 0, labeled: false, cut: false, links: 1 });
+  });
+
+  it("texts each link once, keeps a package's name in GSM-7, and still takes out a link the model wrote itself", () => {
+    const sms = toSmsText(`Here it is: ${url("b")}`, { known, links: [movein, { packageName: "Guide d\u2019achat", url: url("c") }, movein] });
+    expect(sms.text).toBe(`Here it is:\n\nMove-in package: ${url("a")}\nGuide d'achat: ${url("c")}`);
+    expect(sms).toMatchObject({ removedAddresses: 1, links: 2 });
+  });
+
+  it("cuts the words to leave room for the links, and never cuts a link", () => {
+    const sentences = Array.from({ length: 20 }, (_, index) => `This is sentence number ${index + 1} of the reply.`).join(" ");
+    const sms = toSmsText(sentences, { links: [movein, { packageName: "Price list", url: url("d") }] });
+    expect(sms.cut).toBe(true);
+    expect(sms.text.endsWith(`.\n\nMove-in package: ${url("a")}\nPrice list: ${url("d")}`)).toBe(true);
+    expect(sms.segments).toBeLessThanOrEqual(TEXT_REPLY_MAX_SEGMENTS);
+    expect(sms.segments).toBe(estimateSmsSegments(sms.text));
+  });
+
+  it("keeps only the links that fit in the reply's segments on their own", () => {
+    const links = ["e", "f", "g", "h"].map((letter) => ({ packageName: `${letter.toUpperCase()} ${"package ".repeat(14).trim()}`, url: url(letter) }));
+    const sms = toSmsText("Here they are.", { links });
+    expect(sms.links).toBe(2);
+    expect(sms.text).toContain(url("f"));
+    expect(sms.text).not.toContain(url("g"));
+    expect(sms.segments).toBeLessThanOrEqual(TEXT_REPLY_MAX_SEGMENTS);
+  });
+
+  it("labels a first reply that is only a link, so it still says it's an AI", () => {
+    expect(toSmsText("", { aiLabel: label("en"), links: [movein] })).toMatchObject({ text: `Maple Family Clinic's AI assistant:\n\nMove-in package: ${url("a")}`, labeled: true, links: 1 });
+  });
+
+  it("keeps a first reply's AI label ahead of the links, leaving out a link it has no room for", () => {
+    // Two of these lines fill 3 segments on their own, so the label leaves room for one.
+    const links = ["e", "f"].map((letter) => ({ packageName: `${letter.toUpperCase()} ${"package ".repeat(14).trim()}`, url: url(letter) }));
+    const sms = toSmsText("", { aiLabel: label("en"), links, maxSegments: 3 });
+    expect(sms).toMatchObject({ text: `Maple Family Clinic's AI assistant:\n\n${links[0]!.packageName}: ${url("e")}`, labeled: true, links: 1 });
+    expect(sms.segments).toBeLessThanOrEqual(3);
   });
 });
 

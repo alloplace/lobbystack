@@ -50,6 +50,13 @@ describe("the info package email", () => {
     expect(email.text).toContain("This test was sent from Maple Strata's dashboard on December 6, 2026.");
   });
 
+  it("says a package asked for by text came because the person asked in a text message, in each language", () => {
+    expect(renderInfoPackageEmail({ ...input, channel: "text" }).text).toContain("Maple Strata sent you Move-in guide because you asked for it in a text message on December 6, 2026.");
+    expect(renderInfoPackageEmail({ ...input, locale: "fr", channel: "text" }).text).toContain("Maple Strata vous a envoyé Move-in guide à la suite de votre demande par texto le 6 décembre 2026.");
+    expect(renderInfoPackageEmail({ ...input, locale: "es", channel: "text" }).text).toContain("Maple Strata le envió Move-in guide en respuesta a su solicitud por mensaje de texto el 6 de diciembre de 2026.");
+    expect(renderInfoPackageEmail({ ...input, locale: "sr", channel: "text" }).text).toContain("Ovaj imejl ste dobili jer ste zatražili Move-in guide u SMS poruci (6. decembar 2026.).");
+  });
+
   it("writes the fixed words in French, Spanish and Serbian, with the dates in each language", () => {
     expect(renderInfoPackageEmail({ ...input, locale: "fr", channel: "chat" }).text).toContain("Maple Strata vous a envoyé Move-in guide à la suite de votre demande dans une discussion sur son site web le 6 décembre 2026.");
     expect(renderInfoPackageEmail({ ...input, locale: "es" }).text).toContain("Abrir los documentos:\nhttps://app.example.test/d/token");

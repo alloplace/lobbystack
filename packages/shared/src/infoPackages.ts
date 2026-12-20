@@ -186,15 +186,15 @@ export function infoPackageRetentionDays(plan: string): number {
 export const INFO_PACKAGE_EMAIL_STATUSES = ["requested", "queued", "sent", "delivered", "bounced", "complained", "suppressed", "failed"] as const;
 export type InfoPackageEmailStatus = (typeof INFO_PACKAGE_EMAIL_STATUSES)[number];
 
-/** Every delivery's status: an email's, or `shared`, a download link a website chat showed, with no email (docs/features/info-packages.md#share-a-link-in-a-chat). */
+/** Every delivery's status: an email's, or `shared`, a download link a website chat showed or a text gave, with no email (docs/features/info-packages.md#share-a-link-in-a-chat, #give-a-package-by-text). */
 export const INFO_PACKAGE_DELIVERY_STATUSES = [...INFO_PACKAGE_EMAIL_STATUSES, "shared"] as const;
 export type InfoPackageDeliveryStatus = (typeof INFO_PACKAGE_DELIVERY_STATUSES)[number];
 
 /** Deliveries that sent no email: no limit and no plan allowance counts them. A link shared in a chat is one. */
 export const INFO_PACKAGE_UNSENT_STATUSES = ["requested", "shared", "suppressed", "failed"] as const satisfies readonly InfoPackageDeliveryStatus[];
 
-/** Where a package email was asked for: a call, a website chat, or the dashboard (a test, or the team sending it again). */
-export const INFO_PACKAGE_DELIVERY_CHANNELS = ["call", "chat", "dashboard"] as const;
+/** Where a package email or link was asked for: a call, a website chat, a text (migration 0191), or the dashboard (a test, or the team sending it again). */
+export const INFO_PACKAGE_DELIVERY_CHANNELS = ["call", "chat", "text", "dashboard"] as const;
 export type InfoPackageDeliveryChannel = (typeof INFO_PACKAGE_DELIVERY_CHANNELS)[number];
 
 export const INFO_PACKAGE_DELIVERY_REQUESTS = ["asked", "accepted_offer", "team", "test"] as const;
@@ -361,6 +361,27 @@ export type SnapshotInfoPackage = {
 /** Whether a website chat may show the package's download link (docs/features/info-packages.md#share-a-link-in-a-chat). */
 export function infoPackageSharesChatLink(entry: Pick<SnapshotInfoPackage, "chatLink">): boolean {
   return entry.chatLink !== false;
+}
+
+// A package's download link in the receptionist's reply to a text
+// (docs/features/info-packages.md#give-a-package-by-text). The model never
+// writes it: the reply job ends the reply with one line for each link the
+// receptionist shared, the package's name and then the address, and the
+// receptionist reads its earlier replies with a note in each line's place,
+// so it never copies a link either.
+
+/** A text reply's line for a package's download link: the package's name, at most 120 characters, then the address. */
+export function textPackageLinkLine(packageName: string, url: string): string {
+  const name = packageName.replace(/\s+/g, " ").trim().slice(0, 120) || "Documents";
+  return `${name}: ${url}`;
+}
+
+// A download page's token is base64url, about 70 characters (tokens.ts in the domain).
+const TEXT_PACKAGE_LINK_LINE = /^([^\n]{1,120}): (https?:\/\/[^\s/]+\/d\/[A-Za-z0-9_-]{20,200})$/gm;
+
+/** A texted reply as the receptionist reads it later: each package link's line replaced by a note that it was texted there. */
+export function withoutTextPackageLinks(body: string): string {
+  return body.replace(TEXT_PACKAGE_LINK_LINE, (_line, name: string) => `(The download link for ${name} was texted here.)`);
 }
 
 /** What an item of a package is, as the email and the download page name it. */
