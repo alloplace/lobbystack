@@ -57,6 +57,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     showMap: true,
     listing: null,
     phone: "+14165550123",
+    text: null,
     email: "hello@acmedental.example",
     websiteUrl: "https://www.acmedental.example",
     hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 })),
@@ -191,11 +192,39 @@ describe("a published page", () => {
     expect(html).toContain("Book it by phone.");
   });
 
+  it("invites texts while the receptionist answers them, starting the text with the code that brings it to the receptionist", async () => {
+    expect(await render()).not.toContain('href="sms:');
+
+    mocks.getPublicProfilePage.mockResolvedValue(page({ text: { number: "+16045550100", code: null } }));
+    let html = await render();
+    expect(html).toContain('href="sms:+16045550100"');
+    // A phone says what the link does; a computer, where the visitor texts from their phone, the number to text.
+    expect(html).toContain(">Send a text</span>");
+    expect(html).toContain(">Text (604) 555-0100</span>");
+    // The AI answers texts too, so the page says so.
+    expect(html).toContain("Acme Dental&#x27;s calls, chats and texts are answered by an AI receptionist.");
+
+    // With a code, the text starts with it and a space for the question, on iPhones and Android phones alike.
+    mocks.getPublicProfilePage.mockResolvedValue(page({ text: { number: "+16045550100", code: "R2891234" } }));
+    html = await render();
+    expect(html).toContain('href="sms:+16045550100?&amp;body=R2891234%20"');
+    expect(html).toContain(">Text R2891234 to (604) 555-0100</span>");
+  });
+
+  it("invites texts in the visitor's language", async () => {
+    mocks.requestHeaders = new Headers({ "x-lobbystack-locale": "fr", "x-lobbystack-locale-source": "query" });
+    mocks.getPublicProfilePage.mockResolvedValue(page({ text: { number: "+16045550100", code: "K7M3QX" } }));
+    const html = await render();
+    expect(html).toContain(">Envoyer un texto</span>");
+    expect(html).toContain(">Texter K7M3QX au (604) 555-0100</span>");
+    expect(html).toContain("Les appels, les discussions et les textos de Acme Dental sont pris en charge par une réceptionniste IA.");
+  });
+
   it("drops what the business hides", async () => {
     mocks.getPublicProfilePage.mockResolvedValue(page({ widgetKey: null, phone: null, hours: null, services: null, address: null, email: null, websiteUrl: null, nextOpening: null }, { widgetKeyId: null }));
     const html = await render();
     expect(html).toContain(">Acme Dental</h1>");
-    for (const text of ["Open now", "Hours", "Services", "Location and contact", "tel:", "Directions", "Next opening"]) expect(html).not.toContain(text);
+    for (const text of ["Open now", "Hours", "Services", "Location and contact", "tel:", "sms:", "Directions", "Next opening"]) expect(html).not.toContain(text);
   });
 
   it("renders in the visitor's language", async () => {

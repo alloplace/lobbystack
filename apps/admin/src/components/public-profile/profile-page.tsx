@@ -1,4 +1,4 @@
-import { CalendarX, ExternalLink, Globe, Mail, MapPin, Navigation, Phone, Share2 } from "lucide-react";
+import { CalendarX, ExternalLink, Globe, Mail, MapPin, MessageSquare, Navigation, Phone, Share2 } from "lucide-react";
 import Link from "next/link";
 import Script from "next/script";
 import type { CSSProperties, ReactNode } from "react";
@@ -97,6 +97,25 @@ function TalkCard({ label, published, t }: { label: string; published: boolean; 
         {published ? <span className="inline-flex h-10 items-center rounded-full bg-[#f4f4f5] px-5 text-sm text-[#71717a]">{t("stage.talkLoading")}</span> : <p className="text-center text-sm text-[#3D3D3D]">{t("preview.talk")}</p>}
       </div>
     </section>
+  );
+}
+
+/**
+ * The Text link, while the page's receptionist answers texts: it opens a text
+ * to the number replies come from, starting with the code that brings it to
+ * the receptionist and a space for the question (textCodes.ts in the domain).
+ * iPhones read the text after "&body=", Android phones after "?body=", so it
+ * has both. A computer shows the number to text, and the code, instead.
+ */
+function TextLink({ text, countryCode, t }: { text: NonNullable<PublicBusinessProfile["text"]>; countryCode: string | null | undefined; t: Translate }) {
+  const display = phoneDisplay(text.number, countryCode);
+  const href = text.code ? `sms:${text.number}?&body=${encodeURIComponent(`${text.code} `)}` : `sms:${text.number}`;
+  return (
+    <a href={href} className={`${PILL} border-2 border-[#000] bg-[#fff] text-[#000] tabular-nums`}>
+      <MessageSquare aria-hidden="true" className="size-5 flex-none" />
+      <span className="lg:hidden">{t("actions.text")}</span>
+      <span className="hidden lg:inline">{text.code ? t("actions.textCode", { code: text.code, phone: display }) : t("actions.textTo", { phone: display })}</span>
+    </a>
   );
 }
 
@@ -252,7 +271,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                 {nextService || hint ? <p className={`${MUTED} text-[15px] leading-[22px]`}>{[nextService ? t("nextOpening.service", { service: nextService }) : null, hint].filter(Boolean).join(" ")}</p> : null}
               </div>
             ) : null}
-            {phone || maps ? (
+            {phone || maps || profile.text ? (
               <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
                 {phone ? (
                   <a href={phone.href} className={`${PILL} bg-[#000] text-[#fff] tabular-nums`}>
@@ -261,6 +280,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                     <span className="hidden lg:inline">{t("actions.call", { phone: phone.display })}</span>
                   </a>
                 ) : null}
+                {profile.text ? <TextLink text={profile.text} countryCode={profile.address?.countryCode} t={t} /> : null}
                 {maps ? <a href={maps.directions} target="_blank" rel="noopener noreferrer" className={`${PILL} border-2 border-[#000] bg-[#fff] text-[#000]`}><Navigation aria-hidden="true" className="size-5 flex-none" />{t("actions.directions")}</a> : null}
               </div>
             ) : null}
@@ -340,7 +360,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
       <footer className="mt-auto bg-[#000] text-[#fff]">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 pt-10 pb-7 sm:px-8 lg:px-12">
           <p className="max-w-[72ch] text-[15px] leading-[22px] text-[#C9C9C4]">
-            {t("footer.disclosure", { name: profile.name })}
+            {t(profile.text ? "footer.disclosureTexts" : "footer.disclosure", { name: profile.name })}
             {person ? <> {person}</> : null}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-[#333] pt-2">

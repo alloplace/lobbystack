@@ -270,6 +270,7 @@
       "description": "Una sección sin nada que mostrar queda oculta.",
       "phone": "Número de teléfono",
       "phoneHint": "El número con el que las personas llaman a su recepcionista.",
+      "phoneTextHint": "El número con el que las personas llaman a su recepcionista. Mientras responde los SMS, la página también tiene un botón para enviarle un SMS al {{number}}.",
       "hours": "Horario",
       "hoursHint": "Indica si está abierto ahora.",
       "editHours": "Editar horario",

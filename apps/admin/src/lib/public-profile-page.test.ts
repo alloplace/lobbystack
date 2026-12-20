@@ -72,6 +72,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     showMap: true,
     listing: null,
     phone: "+14165550123",
+    text: null,
     email: "hello@acmedental.example",
     websiteUrl: "https://acmedental.example",
     hours: HOURS,

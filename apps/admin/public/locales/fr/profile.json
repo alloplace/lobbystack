@@ -27,6 +27,9 @@
     "label": "Joindre {{name}}",
     "call": "Appeler le {{phone}}",
     "callNow": "Appeler",
+    "text": "Envoyer un texto",
+    "textTo": "Texter le {{phone}}",
+    "textCode": "Texter {{code}} au {{phone}}",
     "directions": "Itinéraire",
     "website": "Site web",
     "share": "Partager",
@@ -105,6 +108,7 @@
   },
   "footer": {
     "disclosure": "Les appels et les discussions de {{name}} sont pris en charge par une réceptionniste IA.",
+    "disclosureTexts": "Les appels, les discussions et les textos de {{name}} sont pris en charge par une réceptionniste IA.",
     "personAnyTime": "Vous pouvez demander à parler à une personne à tout moment.",
     "personDuringHours": "Vous pouvez demander à parler à une personne pendant les heures d'ouverture.",
     "answeredBy": "Réponses par",

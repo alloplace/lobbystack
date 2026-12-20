@@ -270,6 +270,7 @@
       "description": "Une section sans contenu reste masquée.",
       "phone": "Numéro de téléphone",
       "phoneHint": "Le numéro auquel les appelants joignent votre réceptionniste.",
+      "phoneTextHint": "Le numéro auquel les appelants joignent votre réceptionniste. Tant qu'elle répond aux textos, la page a aussi un bouton pour lui envoyer un texto au {{number}}.",
       "hours": "Heures d'ouverture",
       "hoursHint": "Avec l'indication ouvert ou fermé en ce moment.",
       "editHours": "Modifier les heures",
