@@ -94,7 +94,7 @@ The checks look for words, so a FAIL is a conversation to read, not proof of a b
 - A plain "please stop texting me" opts the texter out, with one confirmation and no reply.
 - A contact the team blocked gets nothing: a text queued before the block stays quiet, and a text after it queues no job.
 - A team member's text takes the conversation over, so the next text goes to the team with its alert, and **Resume AI** hands it back at once.
-- A conversation answered 20 times in the last hour waits for the team, which hears why.
+- A conversation answered 20 times in the last hour waits for the team, which hears why once a day. The check looks that alert up under the business's own date, as the job keys it, so it also passes in the evening hours when the date in UTC is already the next day.
 - Another business's texts are untouched: a STOP to one business doesn't stop another's texts, and a job that names another business's text does nothing.
 
 Run it against a database migrated and seeded as the workflow does it (`pnpm db:migrate`, then `pnpm db:seed`):

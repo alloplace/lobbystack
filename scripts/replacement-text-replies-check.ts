@@ -23,6 +23,17 @@ function assert(condition: unknown, message: string): asserts condition {
 /** A Canadian local number in Toronto's 437 area code, as the replies need on both ends. */
 const torontoNumber = () => `+1437${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
 
+/** The time zone of the businesses the check makes. The job keys its once-a-day alerts on the business's date, not UTC's. */
+const BUSINESS_TIME_ZONE = "America/Toronto";
+
+/** Today in the businesses' time zone, as YYYY-MM-DD: from 7 PM to midnight in Toronto, UTC has already reached tomorrow. */
+function businessToday(): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 type Step = { tool: string; input?: Record<string, unknown> } | { text: string };
 
 /**
@@ -64,8 +75,8 @@ async function main(): Promise<void> {
   try {
     await migrator.db.insert(users).values({ id: ownerId, email: `${ownerId}@example.invalid`, normalizedEmail: `${ownerId}@example.invalid` });
     await migrator.db.insert(businesses).values([
-      { id: businessId, slug: `text-replies-${businessId}`, name: "Maple Dental", deploymentMode: "self_hosted_standard", timezone: "America/Toronto", businessType: "test" },
-      { id: otherBusinessId, slug: `text-replies-${otherBusinessId}`, name: "Birch Clinic", deploymentMode: "self_hosted_standard", timezone: "America/Toronto", businessType: "test" },
+      { id: businessId, slug: `text-replies-${businessId}`, name: "Maple Dental", deploymentMode: "self_hosted_standard", timezone: BUSINESS_TIME_ZONE, businessType: "test" },
+      { id: otherBusinessId, slug: `text-replies-${otherBusinessId}`, name: "Birch Clinic", deploymentMode: "self_hosted_standard", timezone: BUSINESS_TIME_ZONE, businessType: "test" },
     ]);
     await migrator.db.insert(businessMemberships).values({ businessId, userId: ownerId, role: "business_owner" });
     await migrator.db.insert(phoneNumbers).values([{ businessId, e164: number, providerPhoneId: `PN-${randomUUID()}` }, { businessId: otherBusinessId, e164: otherNumber, providerPhoneId: `PN-${randomUUID()}` }]);
@@ -175,7 +186,7 @@ async function main(): Promise<void> {
     const overCap = scriptedWriter([{ text: "Sure." }]);
     await runJob(capped, overCap);
     assert((await runOf(capped))?.reason === "cap_conversation_hour" && overCap.calls() === 0, "The conversation's hourly cap didn't hold.");
-    assert(await alerted(`pausedSms:cap:${busyConversation.id}:${new Date().toISOString().slice(0, 10)}`), "The team wasn't told the cap paused the conversation.");
+    assert(await alerted(`pausedSms:cap:${busyConversation.id}:${businessToday()}`), "The team wasn't told the cap paused the conversation.");
 
     // Another business's texts are untouched: the stopper's STOP to this business doesn't stop the other's texts, its text queues its own job, and a job naming it under this business does nothing.
     const elsewhere = await text(stopper, "Do you have openings today?", { business: otherBusinessId, to: otherNumber });
